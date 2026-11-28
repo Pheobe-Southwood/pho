@@ -49,7 +49,8 @@ services:
       - SETPCAP
     volumes:
       - ./nfs/exports:/etc/exports:ro
-      - nfs:/nfs
+    tmpfs:
+      - /nfs
     networks:
       backend:
         ipv4_address: 192.168.23.10
@@ -76,8 +77,6 @@ services:
       retries: 5
       start_period: 15s
 
-volumes:
-  nfs:
 
 networks:
   backend:

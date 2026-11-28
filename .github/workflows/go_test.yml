@@ -23,3 +23,11 @@ jobs:
 
       - name: Run tests
         run: make test
+
+      - name: Show container logs
+        if: failure()
+        run: docker compose -f test/docker-compose.yml logs
+
+      - name: Stop test containers
+        if: always()
+        run: docker compose -f test/docker-compose.yml down -v
