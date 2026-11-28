@@ -179,7 +179,7 @@ class WebDavFormState extends State<WebDavForm> {
                 settingModel.setRemoteStorageSetted(true);
                 assetModel.remoteLastError = null;
                 eventBus.fire(RemoteRefreshEvent(refreshUnSync: true));
-                await reloadAutoSyncTimer();
+                reloadAutoSyncTimer();
                 Navigator.pop(context);
               }
             : null,

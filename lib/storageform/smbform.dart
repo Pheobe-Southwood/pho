@@ -440,7 +440,7 @@ class _SMBFormState extends State<SMBForm> {
                 settingModel.setRemoteStorageSetted(true);
                 assetModel.remoteLastError = null;
                 eventBus.fire(RemoteRefreshEvent(refreshUnSync: true));
-                await reloadAutoSyncTimer();
+                reloadAutoSyncTimer();
                 Navigator.pop(context);
               }
             : null,

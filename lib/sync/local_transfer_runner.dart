@@ -215,7 +215,7 @@ Future<void> _writeAsset(String treeUri, Asset asset) async {
       throw Exception('实况照片视频不可用');
     }
     liveVideoName = await entity.titleAsyncWithSubtype;
-    if (liveVideoName == null || liveVideoName.isEmpty) {
+    if (liveVideoName.isEmpty) {
       throw Exception('无法获取实况照片视频文件名');
     }
     liveVideoName = _sanitizeFileName(liveVideoName);

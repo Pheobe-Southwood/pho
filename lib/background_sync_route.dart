@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:img_syncer/sync_timer.dart';
 import 'package:img_syncer/global.dart';
+import 'package:img_syncer/state_model.dart';
 import 'package:img_syncer/notifications/local_notifier.dart';
 import 'package:img_syncer/design_tokens.dart';
 import 'package:img_syncer/local_directory_store.dart';
