@@ -237,7 +237,7 @@ Future<void> _moveAsset(String treeUri, Asset asset) async {
     progressTotal: totalLength <= 0 ? 1 : totalLength,
   );
 
-  if (isLive && liveVideo != null && liveVideoName != null) {
+  if (isLive && liveVideo != null) {
     try {
       await LocalDirectoryClient.moveFile(
         treeUri: treeUri,
