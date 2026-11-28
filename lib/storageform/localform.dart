@@ -1,0 +1,272 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:img_syncer/design_tokens.dart';
+import 'package:img_syncer/event_bus.dart';
+import 'package:img_syncer/global.dart';
+import 'package:img_syncer/local_directory_client.dart';
+import 'package:img_syncer/local_directory_store.dart';
+import 'package:img_syncer/state_model.dart';
+import 'package:img_syncer/sync_timer.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class LocalDirectoryForm extends StatefulWidget {
+  const LocalDirectoryForm({Key? key}) : super(key: key);
+
+  @override
+  LocalDirectoryFormState createState() => LocalDirectoryFormState();
+}
+
+class LocalDirectoryFormState extends State<LocalDirectoryForm> {
+  final TextEditingController _nameController = TextEditingController();
+  LocalDirectoryInfo? info;
+  String? _savedUri;
+  bool testSuccess = false;
+  bool picking = false;
+  bool loading = true;
+  String? errormsg;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((prefs) {
+      if (!mounted) return;
+      _savedUri = prefs.getString(LocalDirectoryStore.uriKey);
+      final uri = _savedUri;
+      final name = prefs.getString(LocalDirectoryStore.nameKey);
+      if (uri != null && uri.isNotEmpty) {
+        setState(() {
+          info = LocalDirectoryInfo(
+            uri: uri,
+            name: name?.isNotEmpty == true ? name! : l10n.localDirectory,
+            isLocalStorage: true,
+          );
+          _nameController.text = info!.name;
+          loading = false;
+        });
+      } else {
+        setState(() {
+          loading = false;
+        });
+        if (Platform.isAndroid) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              pickDirectory();
+            }
+          });
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> pickDirectory() async {
+    if (picking) return;
+    if (!Platform.isAndroid) {
+      showErrorDialog(l10n.localDirectoryNotConfigured);
+      return;
+    }
+    setState(() {
+      picking = true;
+      errormsg = null;
+    });
+    try {
+      final picked = await LocalDirectoryClient.pickDirectory();
+      if (!mounted) return;
+      if (picked != null) {
+        setState(() {
+          info = picked;
+          testSuccess = false;
+          _nameController.text = picked.name;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          errormsg = e.toString();
+        });
+        showErrorDialog(errormsg!);
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          picking = false;
+        });
+      }
+    }
+  }
+
+  Future<void> testStorage() async {
+    final current = info;
+    if (current == null) {
+      setState(() {
+        errormsg = l10n.noDirectorySelected;
+      });
+      showErrorDialog(errormsg!);
+      return;
+    }
+    try {
+      final validated = await LocalDirectoryClient.validateDirectory(
+        current.uri,
+      );
+      if (!mounted) return;
+      setState(() {
+        info = validated;
+        errormsg = null;
+        testSuccess = true;
+        _nameController.text = validated.name;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        testSuccess = false;
+        errormsg = e.toString();
+      });
+    }
+  }
+
+  Widget testStorageButtun() {
+    return Container(
+      width: 180,
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.paddingLarge,
+        vertical: AppSpacing.paddingSmall,
+      ),
+      child: FilledButton.tonal(
+        onPressed: testStorage,
+        child: Text(l10n.testDirectory),
+      ),
+    );
+  }
+
+  Widget saveButtun() {
+    return Container(
+      width: 150,
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.paddingLarge,
+        vertical: AppSpacing.paddingSmall,
+      ),
+      child: FilledButton(
+        onPressed: !testSuccess || info == null
+            ? null
+            : () async {
+                final selected = info!;
+                await LocalDirectoryStore.saveConfig(
+                  LocalDirectoryConfig(uri: selected.uri, name: selected.name),
+                );
+                if (_savedUri != null && _savedUri != selected.uri) {
+                  await LocalDirectoryClient.releaseDirectory(_savedUri!);
+                }
+                settingModel.setLocalDirectory(true);
+                settingModel.setLocalTree(
+                  uri: selected.uri,
+                  name: selected.name,
+                );
+                await stateModel.loadLocalMovedIDs(selected.uri);
+                settingModel.setRemoteStorageSetted(true);
+                assetModel.remoteLastError = null;
+                eventBus.fire(LocalRefreshEvent(refreshUnSync: false));
+                await reloadAutoSyncTimer();
+                if (mounted) {
+                  Navigator.pop(context);
+                }
+              },
+        child: Text(l10n.save),
+      ),
+    );
+  }
+
+  void showErrorDialog(String msg) {
+    showDialog<String>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text(l10n.connectFailed),
+        content: Text(msg),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return Column(
+      children: [
+        Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpacing.paddingLarge,
+            vertical: AppSpacing.paddingSmall,
+          ),
+          child: TextFormField(
+            controller: _nameController,
+            readOnly: true,
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              labelText: l10n.directory,
+              hintText: l10n.noDirectorySelected,
+              suffixIcon: IconButton(
+                tooltip: info == null
+                    ? l10n.selectDirectory
+                    : l10n.changeDirectory,
+                onPressed: picking ? null : pickDirectory,
+                icon: picking
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.folder_open_outlined),
+              ),
+            ),
+          ),
+        ),
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpacing.paddingLarge,
+            vertical: AppSpacing.xs,
+          ),
+          child: Text(
+            l10n.directoryMoveDescription,
+            style: textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        if (info != null && !info!.isLocalStorage)
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.paddingLarge,
+              vertical: AppSpacing.xs,
+            ),
+            child: Text(
+              l10n.directoryWriteWarning,
+              style: textTheme.bodySmall?.copyWith(color: colorScheme.error),
+            ),
+          ),
+        if (loading)
+          const Padding(
+            padding: EdgeInsets.all(AppSpacing.md),
+            child: CircularProgressIndicator(),
+          )
+        else
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [testStorageButtun(), saveButtun()],
+          ),
+      ],
+    );
+  }
+}

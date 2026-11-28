@@ -161,6 +161,8 @@ class NFSFormState extends State<NFSForm> {
                   prefs.setString("nfs_root_path", rootPath);
                   prefs.setString("drive", driveName[Drive.nfs]!);
                 });
+                settingModel.setLocalDirectory(false);
+                settingModel.setLocalTree();
                 settingModel.setRemoteStorageSetted(true);
                 assetModel.remoteLastError = null;
                 eventBus.fire(RemoteRefreshEvent(refreshUnSync: true));

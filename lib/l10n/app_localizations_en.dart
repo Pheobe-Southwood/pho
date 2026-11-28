@@ -24,7 +24,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localFolder => 'Local folder';
 
   @override
-  String get cloudStorage => 'Cloud storage';
+  String get cloudStorage => 'Storage';
 
   @override
   String get backgroundSync => 'Auto Sync';
@@ -93,7 +93,67 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageSetting => 'Storage setting';
 
   @override
-  String get remoteStorageType => 'Remote storage type';
+  String get localDirectory => 'Local folder';
+
+  @override
+  String get selectDirectory => 'Select folder';
+
+  @override
+  String get changeDirectory => 'Change folder';
+
+  @override
+  String get testDirectory => 'Test folder';
+
+  @override
+  String get directory => 'Folder';
+
+  @override
+  String get noDirectorySelected => 'No folder selected';
+
+  @override
+  String get directoryMoveDescription => 'Photos will be moved into this folder by date';
+
+  @override
+  String get directoryWriteWarning => 'This folder may be provided by another app. A completed write does not mean it is saved remotely; confirm before deleting originals.';
+
+  @override
+  String get move => 'Move';
+
+  @override
+  String get movePhotos => 'Move photos';
+
+  @override
+  String get localMoveTitle => 'Photos to move';
+
+  @override
+  String get toMove => 'photos to move';
+
+  @override
+  String get written => 'Written';
+
+  @override
+  String get notWritten => 'Not written';
+
+  @override
+  String get moveFailed => 'Move failed';
+
+  @override
+  String get moveToLocalDirectory => 'Move to local folder';
+
+  @override
+  String get localDirectoryOnlyMove => 'Local folder mode only moves photos';
+
+  @override
+  String get localDirectoryNotConfigured => 'Please set a local folder first';
+
+  @override
+  String get moveSuccess => 'Moved to local folder';
+
+  @override
+  String get deletionSkipped => 'Written to the local folder, but originals were not deleted';
+
+  @override
+  String get remoteStorageType => 'Storage type';
 
   @override
   String get samvbaServerAddress => 'Samba server address';
@@ -166,7 +226,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storageNotSetted =>
-      'Remote storage is not setted,please set it first';
+      'Storage is not configured, please set it first';
 
   @override
   String get successfullyUpload => 'Successfully upload';
@@ -188,7 +248,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Comparing your local and cloud photos, the process may take longer if it\'s the first time running or if there are a large number of photos. Please be patient and wait.......';
 
   @override
-  String get setRemoteStroage => 'Please set cloud storage first';
+  String get setRemoteStroage => 'Please set storage first';
 
   @override
   String get needPermision => 'Need permission to access photos';

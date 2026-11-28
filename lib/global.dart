@@ -7,6 +7,8 @@ import 'package:img_syncer/storage/storage.dart';
 import 'package:img_syncer/util.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:img_syncer/logger/logger.dart';
+import 'package:img_syncer/local_directory_client.dart';
+import 'package:img_syncer/local_directory_store.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:flutter/material.dart';
 import 'package:img_syncer/l10n/app_localizations.dart';
@@ -106,6 +108,17 @@ class Global {
         settingModel.setGalleryColumCount(galleryColumCount);
       }
 
+      final localMode = Platform.isAndroid &&
+          prefs.getString("drive") == driveName[Drive.local];
+      if (localMode) {
+        settingModel.setLocalDirectory(true);
+        final config = await LocalDirectoryStore.loadConfig();
+        if (config != null) {
+          settingModel.setLocalTree(uri: config.uri, name: config.name);
+          await stateModel.loadLocalMovedIDs(config.uri);
+        }
+      }
+
       final localFolder = prefs.getString("localFolder");
       if (localFolder != null && localFolder != "") {
         settingModel.setLocalFolder(localFolder);
@@ -149,6 +162,9 @@ class Global {
 
 DateTime? lastAliveTime;
 Future<void> checkServer() async {
+  if (settingModel.isLocalDirectory) {
+    return;
+  }
   if (useRemoteServer) {
     return;
   }
@@ -249,6 +265,30 @@ Future<void> initDrive() async {
           settingModel.setRemoteStorageSetted(false);
           assetModel.remoteLastError = rsp.message;
         }
+      }
+      break;
+    case Drive.local:
+      if (!Platform.isAndroid) {
+        settingModel.setLocalDirectory(false);
+        settingModel.setRemoteStorageSetted(false);
+        break;
+      }
+      final uri = prefs.getString("local_tree_uri");
+      if (uri == null || uri.isEmpty) {
+        settingModel.setLocalDirectory(true);
+        settingModel.setRemoteStorageSetted(false);
+        break;
+      }
+      try {
+        final info = await LocalDirectoryClient.validateDirectory(uri);
+        settingModel.setLocalDirectory(true);
+        settingModel.setLocalTree(uri: info.uri, name: info.name);
+        settingModel.setRemoteStorageSetted(true);
+        await stateModel.loadLocalMovedIDs(uri);
+      } catch (e) {
+        logger.addLog("validate local directory failed: $e");
+        settingModel.setLocalDirectory(true);
+        settingModel.setRemoteStorageSetted(false);
       }
       break;
   }

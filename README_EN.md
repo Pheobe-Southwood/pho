@@ -31,6 +31,7 @@ Pho is a simple app designed for viewing and synchronizing photos to cloud stora
 * Local photo browsing
 * Cloud photo browsing
 * Incremental photo synchronization to the cloud
+* Android local folder: move photos into a system folder chosen by the user (move only)
 * Background periodic synchronization
 * No database, no server-side
 * Organizing cloud storage directory structure by date
@@ -39,6 +40,7 @@ Pho is a simple app designed for viewing and synchronizing photos to cloud stora
 - [x] Samba
 - [x] Webdav
 - [x] NFS
+- [x] Android local folder (system folder picker, move only)
 - [ ] Alibaba Cloud Drive
 - [ ] baidu netdisk
 - [ ] oneDrive

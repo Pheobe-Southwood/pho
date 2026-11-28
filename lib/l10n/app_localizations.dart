@@ -266,6 +266,46 @@ abstract class AppLocalizations {
   /// **'Storage setting'**
   String get storageSetting;
 
+  String get localDirectory;
+
+  String get selectDirectory;
+
+  String get changeDirectory;
+
+  String get testDirectory;
+
+  String get directory;
+
+  String get noDirectorySelected;
+
+  String get directoryMoveDescription;
+
+  String get directoryWriteWarning;
+
+  String get move;
+
+  String get movePhotos;
+
+  String get localMoveTitle;
+
+  String get toMove;
+
+  String get written;
+
+  String get notWritten;
+
+  String get moveFailed;
+
+  String get moveToLocalDirectory;
+
+  String get localDirectoryOnlyMove;
+
+  String get localDirectoryNotConfigured;
+
+  String get moveSuccess;
+
+  String get deletionSkipped;
+
   /// No description provided for @remoteStorageType.
   ///
   /// In en, this message translates to:

@@ -434,6 +434,8 @@ class _SMBFormState extends State<SMBForm> {
                   value.setString('rootPath', smbRootPathController!.text);
                   value.setString('drive', driveName[Drive.smb]!);
                 });
+                settingModel.setLocalDirectory(false);
+                settingModel.setLocalTree();
                 settingModel.setRemoteStorageSetted(true);
                 assetModel.remoteLastError = null;
                 eventBus.fire(RemoteRefreshEvent(refreshUnSync: true));

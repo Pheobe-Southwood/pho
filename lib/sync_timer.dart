@@ -17,6 +17,9 @@ Future<void> reloadAutoSyncTimer() async {
   if (autoSyncTimer != null) {
     autoSyncTimer!.cancel();
   }
+  if (settingModel.isLocalDirectory) {
+    return;
+  }
   // iOS 不使用 Timer.periodic：由系统 BGProcessingTask 调度后台同步。
   // 但仍需读 backgroundSyncEnabled：用户未开后台同步时不提交 BG task，
   // 与 Android 路径行为一致（避免每次启动都无条件 schedule）。
@@ -37,7 +40,9 @@ Future<void> reloadAutoSyncTimer() async {
   print("backgroundSyncInterval: $backgroundSyncInterval");
   autoSyncTimer = Timer.periodic(backgroundSyncInterval, (timer) async {
     print("start auto sync");
-    if (settingModel.localFolder == "" || !settingModel.isRemoteStorageSetted) {
+    if (settingModel.isLocalDirectory ||
+        settingModel.localFolder == "" ||
+        !settingModel.isRemoteStorageSetted) {
       return;
     }
     final wifiOnly = prefs.getBool('backgroundSyncWifiOnly') ?? true;

@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:img_syncer/design_tokens.dart';
 import 'package:img_syncer/storageform/smbform.dart';
 import 'package:img_syncer/storageform/webdavform.dart';
 import 'package:img_syncer/storageform/nfsform.dart';
+import 'package:img_syncer/storageform/localform.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:img_syncer/state_model.dart';
 import 'package:img_syncer/global.dart';
@@ -50,8 +53,10 @@ class SettingStorageRouteBodyState extends State<SettingStorageRouteBody> {
     SharedPreferences.getInstance().then((prefs) {
       final drive = prefs.getString("drive");
       if (drive != null) {
+        final loaded = getDrive(drive);
         setState(() {
-          currentDrive = getDrive(drive);
+          currentDrive =
+              (!Platform.isAndroid && loaded == Drive.local) ? Drive.smb : loaded;
         });
       }
     });
@@ -70,8 +75,9 @@ class SettingStorageRouteBodyState extends State<SettingStorageRouteBody> {
       case Drive.nfs:
         form = const NFSForm();
         break;
-      default:
-        form = const Text('Not implemented');
+      case Drive.local:
+        form = const LocalDirectoryForm();
+        break;
     }
     return SingleChildScrollView(
       child: Column(
@@ -89,10 +95,14 @@ class SettingStorageRouteBodyState extends State<SettingStorageRouteBody> {
                   suffixIcon: PopupMenuButton<String>(
                     icon: const Icon(Icons.arrow_drop_down),
                     itemBuilder: (BuildContext context) {
-                      return driveName.values
-                          .map((String value) => PopupMenuItem<String>(
-                                value: value,
-                                child: Text(value),
+                      return Drive.values
+                          .where((drive) =>
+                              Platform.isAndroid || drive != Drive.local)
+                          .map((drive) => PopupMenuItem<String>(
+                                value: driveName[drive]!,
+                                child: Text(drive == Drive.local
+                                    ? l10n.localDirectory
+                                    : driveName[drive]!),
                               ))
                           .toList();
                     },

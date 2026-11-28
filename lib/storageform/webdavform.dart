@@ -173,6 +173,8 @@ class WebDavFormState extends State<WebDavForm> {
                   value.setString('webdav_root_path', rootPath);
                   value.setString('drive', driveName[Drive.webDav]!);
                 });
+                settingModel.setLocalDirectory(false);
+                settingModel.setLocalTree();
                 settingModel.setRemoteStorageSetted(true);
                 assetModel.remoteLastError = null;
                 eventBus.fire(RemoteRefreshEvent(refreshUnSync: true));

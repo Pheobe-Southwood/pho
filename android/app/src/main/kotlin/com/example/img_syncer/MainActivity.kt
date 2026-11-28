@@ -18,6 +18,8 @@ import java.io.File
 
 class MainActivity : FlutterActivity() {
   private val CHANNEL = "com.example.img_syncer/RunGrpcServer"
+  private val LOCAL_DIRECTORY_CHANNEL = "com.example.img_syncer/LocalDirectory"
+  private lateinit var localDirectoryBridge: LocalDirectoryBridge
 
   override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
     super.configureFlutterEngine(flutterEngine)
@@ -34,6 +36,33 @@ class MainActivity : FlutterActivity() {
         result.notImplemented()
       }
     }
+
+    localDirectoryBridge = LocalDirectoryBridge(this, MethodChannel(
+      flutterEngine.dartExecutor.binaryMessenger,
+      LOCAL_DIRECTORY_CHANNEL
+    ))
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, LOCAL_DIRECTORY_CHANNEL)
+      .setMethodCallHandler { call, result ->
+        if (!localDirectoryBridge.handle(call, result)) {
+          result.notImplemented()
+        }
+      }
+  }
+
+  override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    if (::localDirectoryBridge.isInitialized &&
+      localDirectoryBridge.onActivityResult(requestCode, resultCode, data)
+    ) {
+      return
+    }
+    super.onActivityResult(requestCode, resultCode, data)
+  }
+
+  override fun onDestroy() {
+    if (::localDirectoryBridge.isInitialized) {
+      localDirectoryBridge.dispose()
+    }
+    super.onDestroy()
   }
 
   private fun scanFile(path: String?, volumeName: String?, relativePath: String?, mimeType: String?) {

@@ -24,7 +24,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localFolder => '本地相册';
 
   @override
-  String get cloudStorage => '云端设置';
+  String get cloudStorage => '存储设置';
 
   @override
   String get backgroundSync => '后台同步';
@@ -90,10 +90,70 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chooseAlbum => '选择相册';
 
   @override
-  String get storageSetting => '网络储存设置';
+  String get storageSetting => '存储设置';
 
   @override
-  String get remoteStorageType => '网络储存类型';
+  String get localDirectory => '本地目录';
+
+  @override
+  String get selectDirectory => '选择文件夹';
+
+  @override
+  String get changeDirectory => '更换文件夹';
+
+  @override
+  String get testDirectory => '测试文件夹';
+
+  @override
+  String get directory => '文件夹';
+
+  @override
+  String get noDirectorySelected => '尚未选择文件夹';
+
+  @override
+  String get directoryMoveDescription => '照片会按日期移动到该文件夹';
+
+  @override
+  String get directoryWriteWarning => '该文件夹可能由其他应用提供，写入完成不代表已保存到远端；删除原图前请确认';
+
+  @override
+  String get move => '移动';
+
+  @override
+  String get movePhotos => '移动照片';
+
+  @override
+  String get localMoveTitle => '待移动照片';
+
+  @override
+  String get toMove => '张照片待移动';
+
+  @override
+  String get written => '已写入';
+
+  @override
+  String get notWritten => '未写入';
+
+  @override
+  String get moveFailed => '移动失败';
+
+  @override
+  String get moveToLocalDirectory => '移动到本地目录';
+
+  @override
+  String get localDirectoryOnlyMove => '本地目录模式仅用于移动照片';
+
+  @override
+  String get localDirectoryNotConfigured => '请先设置本地目录';
+
+  @override
+  String get moveSuccess => '已移动到本地目录';
+
+  @override
+  String get deletionSkipped => '已写入本地目录，但本地原图未删除';
+
+  @override
+  String get remoteStorageType => '存储类型';
 
   @override
   String get samvbaServerAddress => 'Samba服务器地址';
@@ -165,7 +225,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get downloadFailed => '下载失败';
 
   @override
-  String get storageNotSetted => '网络储存未配置,请先配置网络储存';
+  String get storageNotSetted => '存储未配置，请先配置存储';
 
   @override
   String get successfullyUpload => '成功上传';
@@ -187,7 +247,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '正在交叉对比你本地和云端的照片,首次运行或数量较多可能耗时较久,请耐心等待......';
 
   @override
-  String get setRemoteStroage => '请先点击云端设置设置网络储存';
+  String get setRemoteStroage => '请先点击存储设置选择存储位置';
 
   @override
   String get needPermision => '需要访问相册的权限';
