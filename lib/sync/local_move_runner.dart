@@ -243,7 +243,7 @@ Future<void> _moveAsset(String treeUri, Asset asset) async {
         treeUri: treeUri,
         sourcePath: liveVideo.path,
         relativePath: '$directory/$liveVideoName',
-        mimeType: _mimeTypeByPath(liveVideoName),
+        mimeType: _mimeTypeByPath(liveVideoName!),
         assetId: entity.id,
         progressOffset: stillLength,
         progressTotal: totalLength <= 0 ? 1 : totalLength,
