@@ -19,6 +19,17 @@ RemoteImage _makeRemoteImage(String path) {
 }
 
 void main() {
+  late bool originalUseRemoteServer;
+
+  setUp(() {
+    originalUseRemoteServer = useRemoteServer;
+    useRemoteServer = true;
+  });
+
+  tearDown(() {
+    useRemoteServer = originalUseRemoteServer;
+  });
+
   group('RemoteImage.dataStream - contentLength null defense (M9)', () {
     late HttpServer server;
     late int port;

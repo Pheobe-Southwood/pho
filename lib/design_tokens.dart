@@ -24,6 +24,9 @@ class AppColors {
 
   /// 视频路线页背景灰色 (#525252)
   static const Color videoRouteBg = Color.fromARGB(255, 82, 82, 82);
+
+  /// 照片/视频缩略图上的白色图标与文字
+  static const Color mediaOverlay = Color(0xFFFFFFFF);
 }
 
 /// 应用中常用的圆角常量，遵循 Material 3 形状比例。

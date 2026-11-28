@@ -1205,7 +1205,7 @@ class GalleryBodyState extends State<GalleryBody>
                           written
                               ? Icons.check_circle_outline
                               : Icons.folder_outlined,
-                          color: Colors.white,
+                          color: AppColors.mediaOverlay,
                           size: 16,
                         ),
                       );
@@ -1230,7 +1230,7 @@ class GalleryBodyState extends State<GalleryBody>
                       right: 4,
                       child: Icon(
                         icon,
-                        color: Colors.white,
+                        color: AppColors.mediaOverlay,
                         size: 16,
                       ),
                     );
@@ -1263,7 +1263,7 @@ class GalleryBodyState extends State<GalleryBody>
                         child: Text(
                           "${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}",
                           style: textTheme.labelMedium
-                              ?.copyWith(color: Colors.white),
+                              ?.copyWith(color: AppColors.mediaOverlay),
                         ),
                       );
                     }),
@@ -1272,7 +1272,7 @@ class GalleryBodyState extends State<GalleryBody>
                   right: 4,
                   child: Icon(
                     Icons.play_circle_fill,
-                    color: Colors.white,
+                    color: AppColors.mediaOverlay,
                     size: 20,
                   ),
                 ),

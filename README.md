@@ -77,7 +77,7 @@ Pro 版在 App Store 和 Google Play 提供： [App Store](https://apps.apple.co
 
 ### 构建
 #### 环境要求
-- Flutter: 3.41.4 (stable), Dart: 3.11.1
+- Flutter: 3.47.6 (stable), Dart: 3.13.5
 - Go: 1.25 (toolchain go1.25.4)
 - JDK: 17
 - Android SDK: compileSdk 36

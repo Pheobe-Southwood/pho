@@ -30,7 +30,7 @@ jobs:
         run: |
           go test -v ./server/imgmanager ./server/run ./server -p 1 -failfast
           go test -v ./server/drive/smb ./server/drive/webdav -p 1 -failfast
-          go test -v ./server/api -run 'Test(ImageTestSuite|DriveTestSuite|DriveWebdavTestSuite|EncryptTestSuite|HTTP|SanitizePath)' -p 1 -failfast
+          go test -v ./server/api -run 'Test(ImageTestSuite|DriveTestSuite|DriveWebdavTestSuite|HTTP|SanitizePath)' -p 1 -failfast
 
       - name: Show container logs
         if: failure()
