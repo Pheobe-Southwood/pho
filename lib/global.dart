@@ -108,6 +108,9 @@ class Global {
         settingModel.setGalleryColumCount(galleryColumCount);
       }
 
+      settingModel.setLocalTransferMode(
+        await LocalDirectoryStore.loadTransferMode(),
+      );
       final localMode = Platform.isAndroid &&
           prefs.getString("drive") == driveName[Drive.local];
       if (localMode) {

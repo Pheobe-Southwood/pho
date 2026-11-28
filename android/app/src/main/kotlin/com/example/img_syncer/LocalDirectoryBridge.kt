@@ -184,6 +184,8 @@ class LocalDirectoryBridge(
         }
     }
 
+    /// 将源文件写入已授权目录。是否删除源文件由 Dart 层按移动/复制模式决定，
+    /// 这里只负责复制数据、校验字节数和返回目标文件名。
     private fun moveFile(call: MethodCall, result: MethodChannel.Result) {
         val treeUriText = call.argument<String>("uri")
         val sourcePath = call.argument<String>("sourcePath")
@@ -239,7 +241,7 @@ class LocalDirectoryBridge(
                     ),
                 )
             } catch (e: CancellationException) {
-                fail(result, "cancelled", "移动已取消")
+                fail(result, "cancelled", "写入已取消")
             } catch (e: Exception) {
                 fail(result, "write_failed", e.message ?: "写入目录失败")
             }
@@ -357,7 +359,7 @@ class LocalDirectoryBridge(
                 val buffer = ByteArray(BUFFER_SIZE)
                 while (true) {
                     if (cancelRequested.get() || disposed) {
-                        throw CancellationException("移动已取消")
+                        throw CancellationException("写入已取消")
                     }
                     val read = input.read(buffer)
                     if (read < 0) break

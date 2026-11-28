@@ -111,7 +111,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noDirectorySelected => 'No folder selected';
 
   @override
-  String get directoryMoveDescription => 'Photos will be moved into this folder by date';
+  String get directoryMoveDescription => 'Photos will be moved or copied into this folder by date';
 
   @override
   String get directoryWriteWarning => 'This folder may be provided by another app. A completed write does not mean it is saved remotely; confirm before deleting originals.';
@@ -151,6 +151,64 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deletionSkipped => 'Written to the local folder, but originals were not deleted';
+
+  @override
+  String get copy => 'Copy';
+
+  @override
+  String get copyPhotos => 'Copy photos';
+
+  @override
+  String get localCopyTitle => 'Photos to copy';
+
+  @override
+  String get toCopy => 'photos to copy';
+
+  @override
+  String get copied => 'Copied';
+
+  @override
+  String get copyFailed => 'Copy failed';
+
+  @override
+  String get copySuccess => 'Copied to local folder';
+
+  @override
+  String get copyToLocalDirectory => 'Copy to local folder';
+
+  @override
+  String get transferMode => 'Action';
+
+  @override
+  String get transferModeMove => 'Move';
+
+  @override
+  String get transferModeCopy => 'Copy';
+
+  @override
+  String get localTransferDescription =>
+      'Move photos here, or copy them while keeping originals';
+
+  @override
+  String get localBackgroundTransfer => 'Background transfer';
+
+  @override
+  String get enableLocalBackgroundTransfer => 'Enable background transfer';
+
+  @override
+  String get localBackgroundDescription =>
+      'Runs automatically at the selected interval while the app is in the background. Each run processes at most the selected number of photos.';
+
+  @override
+  String get localBackgroundBatchSize => 'Max per run';
+
+  @override
+  String get localBackgroundMoveWarning =>
+      'Background move may be unable to delete originals because Android requires a confirmation. Use Copy to keep originals safely.';
+
+  @override
+  String get localDirectoryTransferOnly =>
+      'Local folder mode supports moving or copying photos';
 
   @override
   String get remoteStorageType => 'Storage type';

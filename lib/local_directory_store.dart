@@ -2,9 +2,13 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 持久化的本地目录配置与移动台账。
+/// 持久化的本地目录配置、搬运模式与已处理台账。
 ///
 /// 台账按 tree URI 分组：不同目标目录互不影响，切换目录后不会误跳过文件。
+/// 移动与复制共用台账，表示该资产已经写入当前目标目录。
+/// 本地目录搬运方式。
+enum LocalTransferMode { move, copy }
+
 class LocalDirectoryConfig {
   const LocalDirectoryConfig({required this.uri, required this.name});
 
@@ -16,6 +20,12 @@ class LocalDirectoryStore {
   static const String uriKey = 'local_tree_uri';
   static const String nameKey = 'local_tree_name';
   static const String movedIdsKey = 'local_moved_ids';
+  static const String transferModeKey = 'local_transfer_mode';
+  static const String backgroundBatchSizeKey = 'local_background_batch_size';
+
+  static const int defaultBackgroundBatchSize = 20;
+  static const int minBackgroundBatchSize = 1;
+  static const int maxBackgroundBatchSize = 500;
 
   static Future<LocalDirectoryConfig?> loadConfig() async {
     final prefs = await SharedPreferences.getInstance();
@@ -27,6 +37,41 @@ class LocalDirectoryStore {
       uri: uri,
       name: prefs.getString(nameKey) ?? '本地目录',
     );
+  }
+
+  static LocalTransferMode modeFromValue(String? value) {
+    return value == 'copy' ? LocalTransferMode.copy : LocalTransferMode.move;
+  }
+
+  static Future<LocalTransferMode> loadTransferMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    return modeFromValue(prefs.getString(transferModeKey));
+  }
+
+  static Future<void> saveTransferMode(LocalTransferMode mode) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(transferModeKey, mode.name);
+  }
+
+  static Future<int> loadBackgroundBatchSize() async {
+    final prefs = await SharedPreferences.getInstance();
+    return normalizeBackgroundBatchSize(
+      prefs.getInt(backgroundBatchSizeKey),
+    );
+  }
+
+  static Future<void> saveBackgroundBatchSize(int size) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(
+      backgroundBatchSizeKey,
+      normalizeBackgroundBatchSize(size),
+    );
+  }
+
+  /// 把后台批量大小限制在可用范围，避免异常配置导致一次处理过少或过多。
+  static int normalizeBackgroundBatchSize(int? size) {
+    final value = size ?? defaultBackgroundBatchSize;
+    return value.clamp(minBackgroundBatchSize, maxBackgroundBatchSize).toInt();
   }
 
   static Future<void> saveConfig(LocalDirectoryConfig config) async {

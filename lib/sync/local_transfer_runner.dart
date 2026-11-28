@@ -4,21 +4,23 @@ import 'dart:io';
 import 'package:img_syncer/asset.dart';
 import 'package:img_syncer/event_bus.dart';
 import 'package:img_syncer/local_directory_client.dart';
+import 'package:img_syncer/local_directory_store.dart';
 import 'package:img_syncer/logger/logger.dart';
 import 'package:img_syncer/state_model.dart';
 import 'package:img_syncer/util.dart';
 import 'package:path/path.dart';
 import 'package:photo_manager/photo_manager.dart';
 
-class LocalMoveCallbacks {
+class LocalTransferCallbacks {
   final void Function(int completed, int total, int failed)? onProgress;
   final void Function(String assetId, String error)? onAssetFailed;
 
-  const LocalMoveCallbacks({this.onProgress, this.onAssetFailed});
+  const LocalTransferCallbacks({this.onProgress, this.onAssetFailed});
 }
 
-class LocalMoveResult {
-  const LocalMoveResult({
+class LocalTransferResult {
+  const LocalTransferResult({
+    required this.mode,
     required this.succeeded,
     required this.failed,
     required this.total,
@@ -29,6 +31,7 @@ class LocalMoveResult {
     required this.duration,
   });
 
+  final LocalTransferMode mode;
   final int succeeded;
   final int failed;
   final int total;
@@ -39,15 +42,18 @@ class LocalMoveResult {
   final Duration duration;
 }
 
-/// 一次本地目录移动。
+/// 一次本地目录搬运。
 ///
-/// 只负责“写入目标目录 → 记账 → 删除本地原图”，不触碰云端同步状态。
-Future<LocalMoveResult> runLocalMoveOnce({
+/// 负责“写入目标目录 → 记账”，移动模式还会删除本轮成功写入的本地原图。
+/// 复制模式保留原图；两种模式共用按目录隔离的已处理台账。
+Future<LocalTransferResult> runLocalTransferOnce({
   required String treeUri,
   required List<Asset> assets,
-  required Set<String> movedIds,
+  required Set<String> doneIds,
   required bool Function() shouldStop,
-  LocalMoveCallbacks? callbacks,
+  LocalTransferMode mode = LocalTransferMode.move,
+  int? maxItems,
+  LocalTransferCallbacks? callbacks,
 }) async {
   final startTime = DateTime.now();
   final failures = <String, String>{};
@@ -57,14 +63,18 @@ Future<LocalMoveResult> runLocalMoveOnce({
   var stopped = false;
   var deletionSkipped = false;
   var deletedCount = 0;
+  final transferredIds = <String>{};
 
   final pending = <Asset>[];
   for (final asset in assets) {
     final id = asset.local?.id;
-    if (id == null || movedIds.contains(id)) {
+    if (id == null || doneIds.contains(id)) {
       continue;
     }
     pending.add(asset);
+    if (maxItems != null && pending.length >= maxItems) {
+      break;
+    }
   }
   final total = pending.length;
   callbacks?.onProgress?.call(completed, total, failed);
@@ -96,7 +106,7 @@ Future<LocalMoveResult> runLocalMoveOnce({
       Object? lastError;
       for (var attempt = 0; attempt < 3; attempt++) {
         try {
-          await _moveAsset(treeUri, asset);
+          await _writeAsset(treeUri, asset);
           succeeded = true;
           break;
         } on LocalDirectoryCancelledException catch (e) {
@@ -117,7 +127,8 @@ Future<LocalMoveResult> runLocalMoveOnce({
 
       if (succeeded) {
         await stateModel.markLocalMoved(treeUri, id);
-        movedIds.add(id);
+        doneIds.add(id);
+        transferredIds.add(id);
         completed++;
         if (failedTimes > 0) {
           failedTimes--;
@@ -126,10 +137,10 @@ Future<LocalMoveResult> runLocalMoveOnce({
         failed++;
         completed++;
         failedTimes++;
-        final message = lastError?.toString() ?? '移动失败';
+        final message = lastError?.toString() ?? '写入失败';
         failures[id] = message;
         callbacks?.onAssetFailed?.call(id, message);
-        logger.addLog('local move failed: $id $message');
+        logger.addLog('local transfer failed: $id $message');
       }
       stateModel.clearUploadProgress(id);
       callbacks?.onProgress?.call(completed, total, failed);
@@ -142,16 +153,14 @@ Future<LocalMoveResult> runLocalMoveOnce({
     LocalDirectoryClient.onProgress = null;
   }
 
-  // 停止时不自动删源：用户只是中止了搬运，保留原图更安全。
-  if (!stopped && movedIds.isNotEmpty) {
-    final toDelete = <String>[];
-    for (final asset in pending) {
-      final id = asset.local?.id;
-      if (id != null && movedIds.contains(id)) {
-        toDelete.add(id);
-      }
-    }
-    if (toDelete.isNotEmpty) {
+  // 复制模式始终保留原图；移动模式只删除本轮成功写入的资产。
+  // 不能遍历整个台账：之前复制或删除被系统跳过的资产也在台账中，
+  // 若在这里一并删除，切换模式后可能误删用户原图。
+  if (mode == LocalTransferMode.move) {
+    if (stopped) {
+      deletionSkipped = transferredIds.isNotEmpty;
+    } else if (transferredIds.isNotEmpty) {
+      final toDelete = transferredIds.toList();
       try {
         final deleted = await PhotoManager.editor.deleteWithIds(toDelete);
         if (deleted.isEmpty) {
@@ -166,13 +175,12 @@ Future<LocalMoveResult> runLocalMoveOnce({
         logger.addLog('delete local originals failed: $e');
       }
     }
-  } else if (stopped) {
-    deletionSkipped = true;
   }
 
   eventBus.fire(LocalRefreshEvent(refreshUnSync: false));
 
-  return LocalMoveResult(
+  return LocalTransferResult(
+    mode: mode,
     succeeded: completed - failed,
     failed: failed,
     total: total,
@@ -184,7 +192,7 @@ Future<LocalMoveResult> runLocalMoveOnce({
   );
 }
 
-Future<void> _moveAsset(String treeUri, Asset asset) async {
+Future<void> _writeAsset(String treeUri, Asset asset) async {
   final entity = asset.local;
   if (entity == null) {
     throw Exception('本地文件不可用');
@@ -227,7 +235,7 @@ Future<void> _moveAsset(String treeUri, Asset asset) async {
   );
 
   final mime = await _mimeType(asset, name);
-  await LocalDirectoryClient.moveFile(
+  await LocalDirectoryClient.writeFile(
     treeUri: treeUri,
     sourcePath: origin.path,
     relativePath: stillPath,
@@ -239,7 +247,7 @@ Future<void> _moveAsset(String treeUri, Asset asset) async {
 
   if (isLive && liveVideo != null) {
     try {
-      await LocalDirectoryClient.moveFile(
+      await LocalDirectoryClient.writeFile(
         treeUri: treeUri,
         sourcePath: liveVideo.path,
         relativePath: '$directory/$liveVideoName',

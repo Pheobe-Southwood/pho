@@ -15,7 +15,8 @@ import 'event_bus.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:img_syncer/video_route.dart';
 import 'package:img_syncer/global.dart';
-import 'package:img_syncer/sync/local_move_runner.dart';
+import 'package:img_syncer/local_directory_store.dart';
+import 'package:img_syncer/sync/local_transfer_runner.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:gal/gal.dart';
 import 'package:video_player/video_player.dart';
@@ -400,22 +401,27 @@ class GalleryViewerRouteState extends State<GalleryViewerRoute>
         return;
       }
       try {
-        final result = await runLocalMoveOnce(
+        final result = await runLocalTransferOnce(
           treeUri: treeUri,
           assets: [asset],
-          movedIds: stateModel.localMovedIDs.toSet(),
+          doneIds: stateModel.localMovedIDs.toSet(),
+          mode: settingModel.localTransferMode,
           shouldStop: () => false,
         );
+        final isCopy = result.mode == LocalTransferMode.copy;
         if (result.failed > 0) {
-          SnackBarManager.showSnackBar(l10n.moveFailed);
+          SnackBarManager.showSnackBar(isCopy ? l10n.copyFailed : l10n.moveFailed);
         } else {
-          SnackBarManager.showSnackBar(l10n.moveSuccess);
+          SnackBarManager.showSnackBar(isCopy ? l10n.copySuccess : l10n.moveSuccess);
         }
         if (mounted) {
           Navigator.of(context).pop();
         }
       } catch (e) {
-        SnackBarManager.showSnackBar('${l10n.moveFailed}: $e');
+        final failedLabel = settingModel.localTransferMode == LocalTransferMode.copy
+            ? l10n.copyFailed
+            : l10n.moveFailed;
+        SnackBarManager.showSnackBar('$failedLabel: $e');
       }
       return;
     }
@@ -538,7 +544,10 @@ class GalleryViewerRouteState extends State<GalleryViewerRoute>
                               color: const Color.fromARGB(255, 90, 252, 101))
                           : Icon(
                               settingModel.isLocalDirectory
-                                  ? Icons.drive_file_move_outlined
+                                  ? (settingModel.localTransferMode ==
+                                          LocalTransferMode.copy
+                                      ? Icons.copy_outlined
+                                      : Icons.drive_file_move_outlined)
                                   : Icons.cloud_upload_outlined),
                       // 已上传或传输中时禁用按钮
                       onPressed:

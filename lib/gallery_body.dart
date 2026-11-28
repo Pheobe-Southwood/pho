@@ -22,7 +22,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:gal/gal.dart';
 import 'package:img_syncer/choose_album_route.dart';
 import 'package:img_syncer/setting_storage_route.dart';
-import 'package:img_syncer/sync/local_move_runner.dart';
+import 'package:img_syncer/local_directory_store.dart';
+import 'package:img_syncer/sync/local_transfer_runner.dart';
 import 'package:img_syncer/widgets/thumbnail_skeleton.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -408,7 +409,7 @@ class GalleryBodyState extends State<GalleryBody>
       }
     });
     if (settingModel.isLocalDirectory) {
-      await _moveSelectedLocal(assets);
+      await _transferSelectedLocal(assets);
       return;
     }
     for (var asset in assets) {
@@ -427,7 +428,7 @@ class GalleryBodyState extends State<GalleryBody>
     clearSelection();
   }
 
-  Future<void> _moveSelectedLocal(List<Asset> assets) async {
+  Future<void> _transferSelectedLocal(List<Asset> assets) async {
     final treeUri = settingModel.localTreeUri;
     if (treeUri == null || treeUri.isEmpty) {
       await keepScreenOn(false);
@@ -435,24 +436,31 @@ class GalleryBodyState extends State<GalleryBody>
       return;
     }
     try {
-      final result = await runLocalMoveOnce(
+      final result = await runLocalTransferOnce(
         treeUri: treeUri,
         assets: assets,
-        movedIds: stateModel.localMovedIDs.toSet(),
+        doneIds: stateModel.localMovedIDs.toSet(),
+        mode: settingModel.localTransferMode,
         shouldStop: () => false,
       );
+      final isCopy = result.mode == LocalTransferMode.copy;
+      final failedLabel = isCopy ? l10n.copyFailed : l10n.moveFailed;
+      final successLabel = isCopy ? l10n.copySuccess : l10n.moveSuccess;
       if (result.failed > 0) {
         SnackBarManager.showSnackBar(
-            "${l10n.moveFailed}: ${result.failed}/${result.total}");
+            "$failedLabel: ${result.failed}/${result.total}");
       } else {
         SnackBarManager.showSnackBar(
-            "${l10n.moveSuccess} ${result.succeeded} ${l10n.photos}");
+            "$successLabel ${result.succeeded} ${l10n.photos}");
       }
       if (result.deletionSkipped) {
         SnackBarManager.showSnackBar(l10n.deletionSkipped);
       }
     } catch (e) {
-      SnackBarManager.showSnackBar('${l10n.moveFailed}: $e');
+      final failedLabel = settingModel.localTransferMode == LocalTransferMode.copy
+          ? l10n.copyFailed
+          : l10n.moveFailed;
+      SnackBarManager.showSnackBar('$failedLabel: $e');
     } finally {
       await keepScreenOn(false);
       clearSelection();
@@ -490,10 +498,16 @@ class GalleryBodyState extends State<GalleryBody>
                             if (widget.useLocal)
                               _bottomSheetIconButtun(
                                   settingModel.isLocalDirectory
-                                      ? Icons.drive_file_move_outlined
+                                      ? (settingModel.localTransferMode ==
+                                              LocalTransferMode.copy
+                                          ? Icons.copy_outlined
+                                          : Icons.drive_file_move_outlined)
                                       : Icons.cloud_upload_outlined,
                                   settingModel.isLocalDirectory
-                                      ? l10n.move
+                                      ? (settingModel.localTransferMode ==
+                                              LocalTransferMode.copy
+                                          ? l10n.copy
+                                          : l10n.move)
                                       : l10n.upload,
                                   uploadSelected,
                                   isEnable: !model.isDownloading() &&
@@ -1204,7 +1218,10 @@ class GalleryBodyState extends State<GalleryBody>
                         child: Icon(
                           written
                               ? Icons.check_circle_outline
-                              : Icons.folder_outlined,
+                              : (settingModel.localTransferMode ==
+                                      LocalTransferMode.copy
+                                  ? Icons.copy_outlined
+                                  : Icons.folder_outlined),
                           color: AppColors.mediaOverlay,
                           size: 16,
                         ),
@@ -1464,7 +1481,7 @@ class GalleryBodyState extends State<GalleryBody>
               ),
               const SizedBox(height: 16),
               Text(
-                l10n.localDirectoryOnlyMove,
+                l10n.localDirectoryTransferOnly,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,

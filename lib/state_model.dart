@@ -41,6 +41,7 @@ class SettingModel extends ChangeNotifier {
   bool isLocalDirectory = false;
   String? localTreeUri;
   String? localTreeName;
+  LocalTransferMode localTransferMode = LocalTransferMode.move;
 
   bool enableEncrypt = false;
   EncryptionType encryptionType = EncryptionType.none;
@@ -78,6 +79,12 @@ class SettingModel extends ChangeNotifier {
   void setLocalTree({String? uri, String? name}) {
     localTreeUri = uri;
     localTreeName = name;
+    notifyListeners();
+  }
+
+  void setLocalTransferMode(LocalTransferMode mode) {
+    if (localTransferMode == mode) return;
+    localTransferMode = mode;
     notifyListeners();
   }
 

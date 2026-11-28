@@ -306,6 +306,42 @@ abstract class AppLocalizations {
 
   String get deletionSkipped;
 
+  String get copy;
+
+  String get copyPhotos;
+
+  String get localCopyTitle;
+
+  String get toCopy;
+
+  String get copied;
+
+  String get copyFailed;
+
+  String get copySuccess;
+
+  String get copyToLocalDirectory;
+
+  String get transferMode;
+
+  String get transferModeMove;
+
+  String get transferModeCopy;
+
+  String get localTransferDescription;
+
+  String get localBackgroundTransfer;
+
+  String get enableLocalBackgroundTransfer;
+
+  String get localBackgroundDescription;
+
+  String get localBackgroundBatchSize;
+
+  String get localBackgroundMoveWarning;
+
+  String get localDirectoryTransferOnly;
+
   /// No description provided for @remoteStorageType.
   ///
   /// In en, this message translates to:

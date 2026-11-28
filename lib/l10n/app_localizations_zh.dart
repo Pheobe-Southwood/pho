@@ -111,7 +111,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noDirectorySelected => '尚未选择文件夹';
 
   @override
-  String get directoryMoveDescription => '照片会按日期移动到该文件夹';
+  String get directoryMoveDescription => '照片会按日期移动或复制到该文件夹';
 
   @override
   String get directoryWriteWarning => '该文件夹可能由其他应用提供，写入完成不代表已保存到远端；删除原图前请确认';
@@ -151,6 +151,62 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deletionSkipped => '已写入本地目录，但本地原图未删除';
+
+  @override
+  String get copy => '复制';
+
+  @override
+  String get copyPhotos => '复制照片';
+
+  @override
+  String get localCopyTitle => '待复制照片';
+
+  @override
+  String get toCopy => '张照片待复制';
+
+  @override
+  String get copied => '已复制';
+
+  @override
+  String get copyFailed => '复制失败';
+
+  @override
+  String get copySuccess => '已复制到本地目录';
+
+  @override
+  String get copyToLocalDirectory => '复制到本地目录';
+
+  @override
+  String get transferMode => '操作方式';
+
+  @override
+  String get transferModeMove => '移动';
+
+  @override
+  String get transferModeCopy => '复制';
+
+  @override
+  String get localTransferDescription => '可移动到该文件夹，也可保留原图并复制';
+
+  @override
+  String get localBackgroundTransfer => '后台自动搬运';
+
+  @override
+  String get enableLocalBackgroundTransfer => '启用后台自动搬运';
+
+  @override
+  String get localBackgroundDescription =>
+      '应用处于后台时按设定间隔自动执行，每次最多处理选定数量的照片。';
+
+  @override
+  String get localBackgroundBatchSize => '每次最多处理';
+
+  @override
+  String get localBackgroundMoveWarning =>
+      '后台移动可能因系统要求确认而无法删除原图；如需保留原图，请选择复制。';
+
+  @override
+  String get localDirectoryTransferOnly => '本地目录模式支持移动或复制照片';
 
   @override
   String get remoteStorageType => '存储类型';

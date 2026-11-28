@@ -17,8 +17,8 @@ class LocalDirectoryInfo {
   final bool isLocalStorage;
 }
 
-class LocalDirectoryMoveResult {
-  const LocalDirectoryMoveResult({required this.name, required this.bytes});
+class LocalDirectoryWriteResult {
+  const LocalDirectoryWriteResult({required this.name, required this.bytes});
 
   final String name;
   final int bytes;
@@ -26,7 +26,7 @@ class LocalDirectoryMoveResult {
 
 class LocalDirectoryCancelledException implements Exception {
   @override
-  String toString() => '目录移动已取消';
+  String toString() => '目录写入已取消';
 }
 
 class LocalDirectoryClient {
@@ -105,7 +105,7 @@ class LocalDirectoryClient {
     );
   }
 
-  static Future<LocalDirectoryMoveResult> moveFile({
+  static Future<LocalDirectoryWriteResult> writeFile({
     required String treeUri,
     required String sourcePath,
     required String relativePath,
@@ -131,7 +131,7 @@ class LocalDirectoryClient {
       if (result == null || result['success'] != true) {
         throw Exception(result?['message'] ?? '写入目录失败');
       }
-      return LocalDirectoryMoveResult(
+      return LocalDirectoryWriteResult(
         name: (result['name'] as String?) ?? relativePath.split('/').last,
         bytes: (result['bytes'] as num?)?.toInt() ?? 0,
       );

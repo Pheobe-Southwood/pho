@@ -15,7 +15,9 @@ import 'package:img_syncer/design_tokens.dart';
 import 'package:img_syncer/widgets/thumbnail_skeleton.dart';
 import 'package:img_syncer/sync/background_runner.dart';
 import 'package:img_syncer/local_directory_client.dart';
-import 'package:img_syncer/sync/local_move_runner.dart';
+import 'package:img_syncer/local_directory_store.dart';
+import 'package:img_syncer/sync/local_transfer_runner.dart';
+import 'package:img_syncer/sync_timer.dart';
 
 export 'package:img_syncer/sync/background_runner.dart'
     show shouldSyncAsset;
@@ -148,6 +150,60 @@ class SyncBodyState extends State<SyncBody> {
                 ),
               ],
             ),
+            if (settingModel.isLocalDirectory) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.paddingStandard,
+                    AppSpacing.xs,
+                    AppSpacing.paddingStandard,
+                    AppSpacing.xs),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FilledButton.tonalIcon(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (context) =>
+                                  const BackgroundSyncSettingRoute()),
+                        );
+                      },
+                      icon: const Icon(Icons.schedule_outlined),
+                      label: Text(l10n.localBackgroundTransfer),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        Text(
+                          l10n.transferMode,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const Spacer(),
+                        SegmentedButton<LocalTransferMode>(
+                          showSelectedIcon: false,
+                          segments: [
+                            ButtonSegment<LocalTransferMode>(
+                              value: LocalTransferMode.move,
+                              icon: const Icon(Icons.drive_file_move_outlined),
+                              label: Text(l10n.transferModeMove),
+                            ),
+                            ButtonSegment<LocalTransferMode>(
+                              value: LocalTransferMode.copy,
+                              icon: const Icon(Icons.copy_outlined),
+                              label: Text(l10n.transferModeCopy),
+                            ),
+                          ],
+                          selected: {settingModel.localTransferMode},
+                          onSelectionChanged: (selection) =>
+                              setLocalTransferMode(selection.first),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
             (!settingModel.isLocalDirectory &&
                     (Platform.isIOS || Platform.isAndroid || isDebug)
                 ? Row(
@@ -225,6 +281,13 @@ class SyncBodyState extends State<SyncBody> {
     );
   }
 
+  Future<void> setLocalTransferMode(LocalTransferMode mode) async {
+    settingModel.setLocalTransferMode(mode);
+    await LocalDirectoryStore.saveTransferMode(mode);
+    await reloadAutoSyncTimer();
+    if (mounted) setState(() {});
+  }
+
   void syncPhotos() async {
     stateModel.needStopSync = false;
     if (syncing) {
@@ -243,11 +306,12 @@ class SyncBodyState extends State<SyncBody> {
           SnackBarManager.showSnackBar(l10n.localDirectoryNotConfigured);
           return;
         }
-        await runLocalMoveOnce(
+        await runLocalTransferOnce(
           treeUri: treeUri,
           assets: all,
-          movedIds: stateModel.localMovedIDs.toSet(),
-          callbacks: LocalMoveCallbacks(
+          doneIds: stateModel.localMovedIDs.toSet(),
+          mode: settingModel.localTransferMode,
+          callbacks: LocalTransferCallbacks(
             onProgress: (completed, total, failed) {
               if (mounted) {
                 stateModel.setSyncProgress(total, completed, failed);
@@ -288,7 +352,7 @@ class SyncBodyState extends State<SyncBody> {
       }
     } catch (e) {
       SnackBarManager.showSnackBar(
-          '${settingModel.isLocalDirectory ? l10n.moveFailed : l10n.uploadFailed}: $e');
+          '${settingModel.isLocalDirectory ? (settingModel.localTransferMode == LocalTransferMode.copy ? l10n.copyFailed : l10n.moveFailed) : l10n.uploadFailed}: $e');
     } finally {
       await keepScreenOn(false);
       if (mounted) {
@@ -380,8 +444,13 @@ class SyncBodyState extends State<SyncBody> {
                       : stateModel.syncedIDs.contains(asset.local!.id);
                   if (!done) {
                     if (uploadFailedMap.containsKey(asset.local!.id)) {
+                      final localFailure =
+                          settingModel.localTransferMode ==
+                                  LocalTransferMode.copy
+                              ? l10n.copyFailed
+                              : l10n.moveFailed;
                       return Text(
-                        "${localMode ? l10n.moveFailed : l10n.uploadFailed}: ${uploadFailedMap[asset.local!.id]}",
+                        "${localMode ? localFailure : l10n.uploadFailed}: ${uploadFailedMap[asset.local!.id]}",
                         style: TextStyle(
                             color: Theme.of(context).colorScheme.error),
                       );
@@ -408,7 +477,11 @@ class SyncBodyState extends State<SyncBody> {
         title: Align(
           alignment: Alignment.centerLeft,
           child: Text(
-            settingModel.isLocalDirectory ? l10n.movePhotos : l10n.cloudSync,
+            settingModel.isLocalDirectory
+                ? (settingModel.localTransferMode == LocalTransferMode.copy
+                    ? l10n.localCopyTitle
+                    : l10n.movePhotos)
+                : l10n.cloudSync,
             style: Theme.of(context).textTheme.headlineMedium,
           ),
         ),
@@ -420,7 +493,7 @@ class SyncBodyState extends State<SyncBody> {
             child: Text(
               syncing
                   ? "${stateModel.syncCompleted}/${stateModel.syncTotal} (${(stateModel.syncPercent * 100).toInt()}%)"
-                  : "${listChildren.length} ${settingModel.isLocalDirectory ? l10n.toMove : l10n.notSync}",
+                  : "${listChildren.length} ${settingModel.isLocalDirectory ? (settingModel.localTransferMode == LocalTransferMode.copy ? l10n.toCopy : l10n.toMove) : l10n.notSync}",
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.end,
@@ -475,11 +548,17 @@ class SyncBodyState extends State<SyncBody> {
                 icon: syncing
                     ? CircularProgress()
                     : Icon(settingModel.isLocalDirectory
-                        ? Icons.drive_file_move_outlined
+                        ? (settingModel.localTransferMode == LocalTransferMode.copy
+                            ? Icons.copy_outlined
+                            : Icons.drive_file_move_outlined)
                         : Icons.sync),
                 label: Text(syncing
                     ? l10n.stop
-                    : (settingModel.isLocalDirectory ? l10n.move : l10n.sync))),
+                    : (settingModel.isLocalDirectory
+                        ? (settingModel.localTransferMode == LocalTransferMode.copy
+                            ? l10n.copy
+                            : l10n.move)
+                        : l10n.sync))),
           ),
         ],
       ),
@@ -493,7 +572,9 @@ class SyncBodyState extends State<SyncBody> {
                 padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.sm, 0),
                 child: Text(
                   settingModel.isLocalDirectory
-                      ? l10n.localMoveTitle
+                      ? (settingModel.localTransferMode == LocalTransferMode.copy
+                          ? l10n.localCopyTitle
+                          : l10n.localMoveTitle)
                       : l10n.unsynchronizedPhotos,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

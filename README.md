@@ -30,7 +30,8 @@ Pho - 一个用于查看和上传照片的无服务端应用
 * 本地照片查看
 * 云端照片查看
 * 增量同步照片到云端
-* Android 本地目录：把照片移动到用户选择的系统文件夹（仅移动）
+* Android 本地目录：把照片移动或复制到用户选择的系统文件夹
+* 本地目录支持后台定时搬运，可设置间隔与每次处理数量（后台任务依赖应用进程存活）
 * 后台定期同步
 * 无数据库,无服务端
 * 以时间组织云端存储的目录结构
@@ -39,7 +40,7 @@ Pho - 一个用于查看和上传照片的无服务端应用
 - [x] Samba
 - [x] Webdav
 - [x] NFS
-- [x] Android 本地目录（系统文件夹选择，仅移动）
+- [x] Android 本地目录（系统文件夹选择，移动/复制）
 - [ ] 阿里网盘
 - [ ] oneDrive
 - [ ] google drive
@@ -55,7 +56,7 @@ Pho - 一个用于查看和上传照片的无服务端应用
 - 主题色自定义
 - 百度网盘支持
 
-开源版支持 Samba / WebDAV / NFS,以及 Android 本地目录(仅移动照片,不上传云端).
+开源版支持 Samba / WebDAV / NFS,以及 Android 本地目录(移动或复制照片,不上传云端).
 
 Pro 版在 App Store 和 Google Play 提供： [App Store](https://apps.apple.com/cn/app/id6451428709) / [Google Play](https://play.google.com/store/apps/details?id=com.fregie.pho)
 

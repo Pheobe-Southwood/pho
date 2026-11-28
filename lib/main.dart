@@ -6,6 +6,7 @@ import 'package:img_syncer/desktop/home_page.dart';
 import 'package:img_syncer/event_bus.dart';
 import 'package:img_syncer/local_directory_client.dart';
 import 'package:img_syncer/global.dart';
+import 'package:img_syncer/sync_timer.dart';
 import 'package:img_syncer/util.dart';
 import 'package:provider/provider.dart';
 import 'package:img_syncer/state_model.dart';
@@ -207,9 +208,14 @@ class _MyHomePageState extends State<MyHomePage> with WidgetsBindingObserver {
     super.didChangeAppLifecycleState(state);
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
-      stateModel.needStopSync = true;
       if (settingModel.isLocalDirectory) {
-        LocalDirectoryClient.cancelMove();
+        // 后台任务需要跨过后台切换继续执行；只取消前台手动搬运。
+        if (!localBackgroundTransferActive) {
+          stateModel.needStopSync = true;
+          LocalDirectoryClient.cancelMove();
+        }
+      } else {
+        stateModel.needStopSync = true;
       }
     } else if (state == AppLifecycleState.resumed) {
       // 息屏/切后台后回到前台：连接可能已被系统冻结失效。

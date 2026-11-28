@@ -55,7 +55,7 @@ void main() {
 
   group('failedTimes 断连检测', () {
     test('10次失败继续，11次失败停止', () {
-      // syncPhotos / local_move_runner 中: if (failedTimes > 10) break;
+      // syncPhotos / local_transfer_runner 中: if (failedTimes > 10) break;
       const threshold = 10;
       expect(10 > threshold, isFalse);
       expect(11 > threshold, isTrue);

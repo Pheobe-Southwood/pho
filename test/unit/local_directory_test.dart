@@ -61,6 +61,29 @@ void main() {
     ]);
   });
 
+
+  test('搬运模式默认移动并可持久化为复制', () async {
+    expect(await LocalDirectoryStore.loadTransferMode(), LocalTransferMode.move);
+    await LocalDirectoryStore.saveTransferMode(LocalTransferMode.copy);
+    expect(await LocalDirectoryStore.loadTransferMode(), LocalTransferMode.copy);
+    expect(settingModel.localTransferMode, LocalTransferMode.move);
+    settingModel.setLocalTransferMode(LocalTransferMode.copy);
+    expect(settingModel.localTransferMode, LocalTransferMode.copy);
+  });
+
+  test('后台每次处理数量有默认值并做边界收敛', () async {
+    expect(
+      await LocalDirectoryStore.loadBackgroundBatchSize(),
+      LocalDirectoryStore.defaultBackgroundBatchSize,
+    );
+    await LocalDirectoryStore.saveBackgroundBatchSize(0);
+    expect(await LocalDirectoryStore.loadBackgroundBatchSize(), 1);
+    await LocalDirectoryStore.saveBackgroundBatchSize(9999);
+    expect(await LocalDirectoryStore.loadBackgroundBatchSize(), 500);
+    await LocalDirectoryStore.saveBackgroundBatchSize(50);
+    expect(await LocalDirectoryStore.loadBackgroundBatchSize(), 50);
+  });
+
   test('本地模式状态可切换', () {
     expect(settingModel.isLocalDirectory, isFalse);
     settingModel.setLocalDirectory(true);

@@ -25,6 +25,7 @@ class LocalDirectoryFormState extends State<LocalDirectoryForm> {
   bool picking = false;
   bool loading = true;
   String? errormsg;
+  LocalTransferMode _mode = LocalTransferMode.move;
 
   @override
   void initState() {
@@ -32,6 +33,10 @@ class LocalDirectoryFormState extends State<LocalDirectoryForm> {
     SharedPreferences.getInstance().then((prefs) {
       if (!mounted) return;
       _savedUri = prefs.getString(LocalDirectoryStore.uriKey);
+      _mode = LocalDirectoryStore.modeFromValue(
+        prefs.getString(LocalDirectoryStore.transferModeKey),
+      );
+      settingModel.setLocalTransferMode(_mode);
       final uri = _savedUri;
       final name = prefs.getString(LocalDirectoryStore.nameKey);
       if (uri != null && uri.isNotEmpty) {
@@ -130,6 +135,15 @@ class LocalDirectoryFormState extends State<LocalDirectoryForm> {
     }
   }
 
+  Future<void> _setMode(LocalTransferMode mode) async {
+    setState(() {
+      _mode = mode;
+    });
+    settingModel.setLocalTransferMode(mode);
+    await LocalDirectoryStore.saveTransferMode(mode);
+    await reloadAutoSyncTimer();
+  }
+
   Widget testStorageButtun() {
     return Container(
       width: 180,
@@ -167,6 +181,8 @@ class LocalDirectoryFormState extends State<LocalDirectoryForm> {
                   uri: selected.uri,
                   name: selected.name,
                 );
+                settingModel.setLocalTransferMode(_mode);
+                await LocalDirectoryStore.saveTransferMode(_mode);
                 await stateModel.loadLocalMovedIDs(selected.uri);
                 settingModel.setRemoteStorageSetted(true);
                 assetModel.remoteLastError = null;
@@ -242,6 +258,43 @@ class LocalDirectoryFormState extends State<LocalDirectoryForm> {
             style: textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
+          ),
+        ),
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpacing.paddingLarge,
+            vertical: AppSpacing.sm,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.transferMode,
+                style: textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              SegmentedButton<LocalTransferMode>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment<LocalTransferMode>(
+                    value: LocalTransferMode.move,
+                    icon: const Icon(Icons.drive_file_move_outlined),
+                    label: Text(l10n.transferModeMove),
+                  ),
+                  ButtonSegment<LocalTransferMode>(
+                    value: LocalTransferMode.copy,
+                    icon: const Icon(Icons.copy_outlined),
+                    label: Text(l10n.transferModeCopy),
+                  ),
+                ],
+                selected: {_mode},
+                onSelectionChanged: (selection) =>
+                    _setMode(selection.first),
+              ),
+            ],
           ),
         ),
         if (info != null && !info!.isLocalStorage)

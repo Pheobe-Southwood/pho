@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:img_syncer/event_bus.dart';
+import 'package:img_syncer/sync_timer.dart';
 import 'package:img_syncer/proto/img_syncer.pbgrpc.dart';
 import 'package:img_syncer/state_model.dart';
 import 'package:img_syncer/storage/storage.dart';
@@ -439,6 +440,7 @@ class _SMBFormState extends State<SMBForm> {
                 settingModel.setRemoteStorageSetted(true);
                 assetModel.remoteLastError = null;
                 eventBus.fire(RemoteRefreshEvent(refreshUnSync: true));
+                await reloadAutoSyncTimer();
                 Navigator.pop(context);
               }
             : null,

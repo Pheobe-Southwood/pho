@@ -50,10 +50,12 @@ class SettingsRouteState extends State<SettingsRoute> {
               ),
             ),
           ),
-          if (Platform.isAndroid && !settingModel.isLocalDirectory)
+          if (Platform.isAndroid)
             tile(
               Icons.cloud_sync_outlined,
-              l10n.backgroundSync,
+              settingModel.isLocalDirectory
+                  ? l10n.localBackgroundTransfer
+                  : l10n.backgroundSync,
               null,
               onTap: () => Navigator.push(
                 context,
