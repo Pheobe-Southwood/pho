@@ -376,7 +376,8 @@ class LocalDirectoryBridge(
             throw IllegalStateException("写入字节数不完整：$copied/$sourceLength")
         }
         val actualSize = querySize(target)
-        if (actualSize >= 0 && actualSize != sourceLength) {
+        // 部分目录提供方不返回 COLUMN_SIZE；字节数已经完整校验，0 视为未知。
+        if (actualSize > 0 && actualSize != sourceLength) {
             throw IllegalStateException("目标文件大小校验失败：$actualSize/$sourceLength")
         }
     }
@@ -479,8 +480,9 @@ class LocalDirectoryBridge(
     }
 
     private fun hasWritePermission(uri: Uri): Boolean {
+        val target = uri.toString().trimEnd('/')
         return resolver.persistedUriPermissions.any {
-            it.uri == uri && it.isWritePermission
+            it.isWritePermission && it.uri.toString().trimEnd('/') == target
         }
     }
 
