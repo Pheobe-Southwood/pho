@@ -9,6 +9,8 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.provider.MediaStore
+import android.provider.Settings
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -50,6 +52,10 @@ class LocalDirectoryBridge(
         when (call.method) {
             "pickDirectory" -> pickDirectory(result)
             "validateDirectory" -> validateDirectory(call, result)
+            "canManageMedia" -> result.success(canManageMedia())
+            "supportsManageMedia" ->
+                result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            "requestManageMedia" -> requestManageMedia(result)
             "moveFile" -> moveFile(call, result)
             "deleteFile" -> deleteFile(call, result)
             "cancelMove" -> {
@@ -137,6 +143,37 @@ class LocalDirectoryBridge(
         } catch (e: Exception) {
             pendingPick = null
             result.error("unavailable", e.message ?: "无法打开目录选择器", null)
+        }
+    }
+
+    /**
+     * Android 12+ 的“媒体管理”特殊权限。授予后删除本机照片不再逐个弹系统确认，
+     * 这是后台移动能自动删除原图的前提；未授予时只能由用户在系统弹窗中确认。
+     */
+    private fun canManageMedia(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return false
+        }
+        return try {
+            MediaStore.canManageMedia(activity)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun requestManageMedia(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            result.success(false)
+            return
+        }
+        try {
+            val intent = Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA).apply {
+                data = Uri.parse("package:${activity.packageName}")
+            }
+            activity.startActivity(intent)
+            result.success(true)
+        } catch (e: Exception) {
+            result.success(false)
         }
     }
 

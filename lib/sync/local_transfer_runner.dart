@@ -11,6 +11,11 @@ import 'package:img_syncer/util.dart';
 import 'package:path/path.dart';
 import 'package:photo_manager/photo_manager.dart';
 
+class LocalDirectoryMovePermissionException implements Exception {
+  @override
+  String toString() => '请先授予“媒体管理”权限，再移动原图 / Grant Media management access first';
+}
+
 class LocalTransferCallbacks {
   final void Function(int completed, int total, int failed)? onProgress;
   final void Function(String assetId, String error)? onAssetFailed;
@@ -46,6 +51,7 @@ class LocalTransferResult {
 ///
 /// 负责“写入目标目录 → 记账”，移动模式还会删除本轮成功写入的本地原图。
 /// 复制模式保留原图；两种模式共用按目录隔离的已处理台账。
+/// 后台调用可以设置 [deleteOriginals] 为 false，避免在没有系统权限时弹窗失败。
 Future<LocalTransferResult> runLocalTransferOnce({
   required String treeUri,
   required List<Asset> assets,
@@ -53,9 +59,16 @@ Future<LocalTransferResult> runLocalTransferOnce({
   required bool Function() shouldStop,
   LocalTransferMode mode = LocalTransferMode.move,
   int? maxItems,
+  bool deleteOriginals = true,
   LocalTransferCallbacks? callbacks,
 }) async {
   final startTime = DateTime.now();
+  if (mode == LocalTransferMode.move && deleteOriginals && Platform.isAndroid) {
+    final supported = await LocalDirectoryClient.supportsMediaManagement();
+    if (supported && !await LocalDirectoryClient.canManageMedia()) {
+      throw LocalDirectoryMovePermissionException();
+    }
+  }
   final failures = <String, String>{};
   var completed = 0;
   var failed = 0;
@@ -157,7 +170,10 @@ Future<LocalTransferResult> runLocalTransferOnce({
   // 不能遍历整个台账：之前复制或删除被系统跳过的资产也在台账中，
   // 若在这里一并删除，切换模式后可能误删用户原图。
   if (mode == LocalTransferMode.move) {
-    if (stopped) {
+    if (!deleteOriginals) {
+      // 后台任务无法替用户确认系统删除弹窗；没有媒体管理权限时保持原图。
+      deletionSkipped = transferredIds.isNotEmpty;
+    } else if (stopped) {
       deletionSkipped = transferredIds.isNotEmpty;
     } else if (transferredIds.isNotEmpty) {
       final toDelete = transferredIds.toList();

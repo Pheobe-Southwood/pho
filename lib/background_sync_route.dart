@@ -9,6 +9,7 @@ import 'package:img_syncer/global.dart';
 import 'package:img_syncer/state_model.dart';
 import 'package:img_syncer/notifications/local_notifier.dart';
 import 'package:img_syncer/design_tokens.dart';
+import 'package:img_syncer/local_directory_client.dart';
 import 'package:img_syncer/local_directory_store.dart';
 
 class BackgroundSyncSettingRoute extends StatefulWidget {
@@ -20,20 +21,59 @@ class BackgroundSyncSettingRoute extends StatefulWidget {
 }
 
 class _BackgroundSyncSettingRouteState
-    extends State<BackgroundSyncSettingRoute> {
+    extends State<BackgroundSyncSettingRoute> with WidgetsBindingObserver {
   bool _backgroundSyncEnabled = false;
   bool _backgroundSyncWifiOnly = true;
   Duration _backgroundSyncInterval = const Duration(minutes: 60);
-  LocalTransferMode _localMode = LocalTransferMode.move;
+  LocalTransferMode _localMode = LocalTransferMode.copy;
   int _localBatchSize = LocalDirectoryStore.defaultBackgroundBatchSize;
   List<AssetPathEntity> albums = [];
   bool _notificationDenied = false;
   int _backgroundRefreshStatus = 2; // 0=restricted, 1=denied, 2=available
+  bool _supportsMediaManagement = false;
+  bool _canManageMedia = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadSettings();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshMediaPermission();
+    }
+  }
+
+  Future<void> _refreshMediaPermission() async {
+    if (!Platform.isAndroid) return;
+    final supported = await LocalDirectoryClient.supportsMediaManagement();
+    final granted = supported && await LocalDirectoryClient.canManageMedia();
+    if (!mounted) return;
+    setState(() {
+      _supportsMediaManagement = supported;
+      _canManageMedia = granted;
+    });
+  }
+
+  Future<void> _requestMediaManagement() async {
+    final opened = await LocalDirectoryClient.requestManageMedia();
+    if (!mounted) return;
+    if (!opened) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.mediaManageUnavailable)),
+      );
+      return;
+    }
+    await _refreshMediaPermission();
   }
 
   Future<void> _loadSettings() async {
@@ -51,6 +91,7 @@ class _BackgroundSyncSettingRouteState
       );
     });
     settingModel.setLocalTransferMode(_localMode);
+    await _refreshMediaPermission();
     if (Platform.isIOS && _backgroundSyncEnabled) {
       final granted = await LocalNotifier.checkAuthorizationStatus();
       if (mounted) {
@@ -90,6 +131,9 @@ class _BackgroundSyncSettingRouteState
     });
     settingModel.setLocalTransferMode(mode);
     await LocalDirectoryStore.saveTransferMode(mode);
+    if (mode == LocalTransferMode.move) {
+      await _refreshMediaPermission();
+    }
     await reloadAutoSyncTimer();
   }
 
@@ -132,7 +176,8 @@ class _BackgroundSyncSettingRouteState
               ),
             ),
           if (settingModel.isLocalDirectory &&
-              _localMode == LocalTransferMode.move)
+              _localMode == LocalTransferMode.move &&
+              !_canManageMedia)
             Card(
               margin: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.paddingStandard,
@@ -143,11 +188,22 @@ class _BackgroundSyncSettingRouteState
               ),
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.paddingStandard),
-                child: Text(
-                  l10n.localBackgroundMoveWarning,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onErrorContainer,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.localBackgroundMoveWarning,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).colorScheme.onErrorContainer,
+                          ),
+                    ),
+                    if (_supportsMediaManagement && !_canManageMedia)
+                      TextButton.icon(
+                        onPressed: _requestMediaManagement,
+                        icon: const Icon(Icons.settings_outlined),
+                        label: Text(l10n.grantMediaManagePermission),
                       ),
+                  ],
                 ),
               ),
             ),

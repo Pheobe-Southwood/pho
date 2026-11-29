@@ -17,7 +17,8 @@ class LocalDirectoryForm extends StatefulWidget {
   LocalDirectoryFormState createState() => LocalDirectoryFormState();
 }
 
-class LocalDirectoryFormState extends State<LocalDirectoryForm> {
+class LocalDirectoryFormState extends State<LocalDirectoryForm>
+    with WidgetsBindingObserver {
   final TextEditingController _nameController = TextEditingController();
   LocalDirectoryInfo? info;
   String? _savedUri;
@@ -25,11 +26,15 @@ class LocalDirectoryFormState extends State<LocalDirectoryForm> {
   bool picking = false;
   bool loading = true;
   String? errormsg;
-  LocalTransferMode _mode = LocalTransferMode.move;
+  LocalTransferMode _mode = LocalTransferMode.copy;
+  bool _supportsMediaManagement = false;
+  bool _canManageMedia = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshMediaPermission();
     SharedPreferences.getInstance().then((prefs) {
       if (!mounted) return;
       _savedUri = prefs.getString(LocalDirectoryStore.uriKey);
@@ -66,8 +71,39 @@ class LocalDirectoryFormState extends State<LocalDirectoryForm> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _nameController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshMediaPermission();
+    }
+  }
+
+  Future<void> _refreshMediaPermission() async {
+    if (!Platform.isAndroid) return;
+    final supported = await LocalDirectoryClient.supportsMediaManagement();
+    final granted = supported && await LocalDirectoryClient.canManageMedia();
+    if (!mounted) return;
+    setState(() {
+      _supportsMediaManagement = supported;
+      _canManageMedia = granted;
+    });
+  }
+
+  Future<void> _requestMediaManagement() async {
+    final opened = await LocalDirectoryClient.requestManageMedia();
+    if (!mounted) return;
+    if (!opened) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.mediaManageUnavailable)),
+      );
+      return;
+    }
+    await _refreshMediaPermission();
   }
 
   Future<void> pickDirectory() async {
@@ -141,6 +177,9 @@ class LocalDirectoryFormState extends State<LocalDirectoryForm> {
     });
     settingModel.setLocalTransferMode(mode);
     await LocalDirectoryStore.saveTransferMode(mode);
+    if (mode == LocalTransferMode.move) {
+      await _refreshMediaPermission();
+    }
     await reloadAutoSyncTimer();
   }
 
@@ -297,6 +336,51 @@ class LocalDirectoryFormState extends State<LocalDirectoryForm> {
             ],
           ),
         ),
+        if (Platform.isAndroid &&
+            _mode == LocalTransferMode.move &&
+            !_canManageMedia)
+          Container(
+            width: double.infinity,
+            margin: EdgeInsets.symmetric(
+              horizontal: AppSpacing.paddingLarge,
+              vertical: AppSpacing.xs,
+            ),
+            padding: EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: colorScheme.errorContainer,
+              borderRadius: BorderRadius.circular(AppRadius.medium),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.mediaManagePermissionTitle,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onErrorContainer,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  _supportsMediaManagement
+                      ? l10n.mediaManagePermissionDescription
+                      : l10n.mediaManageUnsupported,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onErrorContainer,
+                  ),
+                ),
+                if (_supportsMediaManagement)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.xs),
+                    child: TextButton.icon(
+                      onPressed: _requestMediaManagement,
+                      icon: const Icon(Icons.settings_outlined),
+                      label: Text(l10n.grantMediaManagePermission),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         if (info != null && !info!.isLocalStorage)
           Container(
             width: double.infinity,

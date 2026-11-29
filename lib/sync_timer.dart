@@ -11,6 +11,7 @@ import 'package:img_syncer/global.dart';
 import 'package:img_syncer/logger/logger.dart';
 import 'package:img_syncer/sync/background_runner.dart';
 import 'package:img_syncer/sync/bg_task_scheduler.dart';
+import 'package:img_syncer/local_directory_client.dart';
 import 'package:img_syncer/local_directory_store.dart';
 import 'package:img_syncer/sync/local_transfer_runner.dart';
 
@@ -122,12 +123,23 @@ Future<void> _runLocalBackgroundTransfer() async {
     final all = entities.map((e) => Asset(local: e)).toList();
     final batchSize = await LocalDirectoryStore.loadBackgroundBatchSize();
     final mode = settingModel.localTransferMode;
+    final canDelete = mode == LocalTransferMode.copy ||
+        await LocalDirectoryClient.canManageMedia();
+    if (mode == LocalTransferMode.move && !canDelete) {
+      // 没有媒体管理权限时不要先写文件：否则会记入已处理台账，
+      // 用户之后授权也无法再删除这些原图。
+      logger.addLog(
+        'local background move skipped: media management permission missing',
+      );
+      return;
+    }
     final result = await runLocalTransferOnce(
       treeUri: treeUri,
       assets: all,
       doneIds: stateModel.localMovedIDs.toSet(),
       mode: mode,
       maxItems: batchSize,
+      deleteOriginals: canDelete,
       shouldStop: () => stateModel.needStopSync,
     );
     logger.addLog(
@@ -137,7 +149,8 @@ Future<void> _runLocalBackgroundTransfer() async {
     );
     if (result.deletionSkipped) {
       logger.addLog(
-        'local background move wrote files but originals were not deleted',
+        'local background move wrote files but originals were not deleted; '
+        'grant media management permission to allow automatic deletion',
       );
     }
   } catch (e) {

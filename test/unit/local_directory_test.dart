@@ -62,13 +62,17 @@ void main() {
   });
 
 
-  test('搬运模式默认移动并可持久化为复制', () async {
-    expect(await LocalDirectoryStore.loadTransferMode(), LocalTransferMode.move);
-    await LocalDirectoryStore.saveTransferMode(LocalTransferMode.copy);
+  test('搬运模式默认复制并可持久化为移动', () async {
     expect(await LocalDirectoryStore.loadTransferMode(), LocalTransferMode.copy);
-    expect(settingModel.localTransferMode, LocalTransferMode.move);
-    settingModel.setLocalTransferMode(LocalTransferMode.copy);
     expect(settingModel.localTransferMode, LocalTransferMode.copy);
+    await LocalDirectoryStore.saveTransferMode(LocalTransferMode.move);
+    expect(await LocalDirectoryStore.loadTransferMode(), LocalTransferMode.move);
+    expect(
+      LocalDirectoryStore.modeFromValue(LocalTransferMode.move.name),
+      LocalTransferMode.move,
+    );
+    settingModel.setLocalTransferMode(LocalTransferMode.move);
+    expect(settingModel.localTransferMode, LocalTransferMode.move);
   });
 
   test('后台每次处理数量有默认值并做边界收敛', () async {

@@ -340,6 +340,36 @@ abstract class AppLocalizations {
 
   String get localBackgroundMoveWarning;
 
+  /// No description provided for @mediaManagePermissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Media management access required'**
+  String get mediaManagePermissionTitle;
+
+  /// No description provided for @mediaManagePermissionDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Android 12+ only deletes originals silently after you grant the special Media management access. Without it, Move keeps originals; use Copy for a safe background transfer.'**
+  String get mediaManagePermissionDescription;
+
+  /// No description provided for @grantMediaManagePermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant access'**
+  String get grantMediaManagePermission;
+
+  /// No description provided for @mediaManageUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to open Media management settings. Grant it manually in system settings.'**
+  String get mediaManageUnavailable;
+
+  /// No description provided for @mediaManageUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This Android version cannot delete originals silently in the background. Move will ask for system confirmation; use Copy for background transfers.'**
+  String get mediaManageUnsupported;
+
   String get localDirectoryTransferOnly;
 
   /// No description provided for @remoteStorageType.

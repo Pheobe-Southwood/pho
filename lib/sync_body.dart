@@ -34,7 +34,7 @@ class SyncBody extends StatefulWidget {
   SyncBodyState createState() => SyncBodyState();
 }
 
-class SyncBodyState extends State<SyncBody> {
+class SyncBodyState extends State<SyncBody> with WidgetsBindingObserver {
   final ScrollController _scrollController = ScrollController();
   final _scrollSubject = PublishSubject<double>();
 
@@ -43,10 +43,14 @@ class SyncBodyState extends State<SyncBody> {
   Map<String, String> uploadFailedMap = {};
   bool syncing = false;
   double scrollOffset = 0;
+  bool _supportsMediaManagement = false;
+  bool _canManageMedia = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshMediaPermission();
     _scrollSubject.stream
         .debounceTime(const Duration(milliseconds: 150))
         .listen((scrollPosition) {
@@ -70,9 +74,38 @@ class SyncBodyState extends State<SyncBody> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
     _scrollController.dispose();
     _scrollSubject.close();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshMediaPermission();
+    }
+  }
+
+  Future<void> _refreshMediaPermission() async {
+    if (!Platform.isAndroid) return;
+    final supported = await LocalDirectoryClient.supportsMediaManagement();
+    final granted = supported && await LocalDirectoryClient.canManageMedia();
+    if (!mounted) return;
+    setState(() {
+      _supportsMediaManagement = supported;
+      _canManageMedia = granted;
+    });
+  }
+
+  Future<void> _requestMediaManagement() async {
+    final opened = await LocalDirectoryClient.requestManageMedia();
+    if (!mounted) return;
+    if (!opened) {
+      SnackBarManager.showSnackBar(l10n.mediaManageUnavailable);
+      return;
+    }
+    await _refreshMediaPermission();
   }
 
   Widget settingRows() {
@@ -200,6 +233,37 @@ class SyncBodyState extends State<SyncBody> {
                         ),
                       ],
                     ),
+                    if (Platform.isAndroid &&
+                        settingModel.localTransferMode ==
+                            LocalTransferMode.move &&
+                        !_canManageMedia)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _supportsMediaManagement
+                                  ? l10n.mediaManagePermissionDescription
+                                  : l10n.mediaManageUnsupported,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                            ),
+                            if (_supportsMediaManagement)
+                              TextButton.icon(
+                                onPressed: _requestMediaManagement,
+                                icon: const Icon(Icons.settings_outlined),
+                                label: Text(l10n.grantMediaManagePermission),
+                              ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -284,6 +348,9 @@ class SyncBodyState extends State<SyncBody> {
   Future<void> setLocalTransferMode(LocalTransferMode mode) async {
     settingModel.setLocalTransferMode(mode);
     await LocalDirectoryStore.saveTransferMode(mode);
+    if (mode == LocalTransferMode.move) {
+      await _refreshMediaPermission();
+    }
     await reloadAutoSyncTimer();
     if (mounted) setState(() {});
   }

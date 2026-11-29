@@ -204,7 +204,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localBackgroundMoveWarning =>
-      'Background move may be unable to delete originals because Android requires a confirmation. Use Copy to keep originals safely.';
+      'Background move requires Media management access; without it the scheduled task is skipped. Use Copy for safe background transfers.';
+
+  @override
+  String get mediaManagePermissionTitle => 'Media management access required';
+
+  @override
+  String get mediaManagePermissionDescription =>
+      'Android 12+ needs the special Media management access to delete originals silently. Without it, Move is blocked and background move is skipped; use Copy instead.';
+
+  @override
+  String get grantMediaManagePermission => 'Grant access';
+
+  @override
+  String get mediaManageUnavailable =>
+      'Unable to open Media management settings. Grant it manually in system settings.';
+
+  @override
+  String get mediaManageUnsupported =>
+      'This Android version cannot delete originals silently in the background. Move will ask for system confirmation; use Copy for background transfers.';
 
   @override
   String get localDirectoryTransferOnly =>

@@ -203,7 +203,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get localBackgroundMoveWarning =>
-      '后台移动可能因系统要求确认而无法删除原图；如需保留原图，请选择复制。';
+      '后台移动需要“媒体管理”权限；未授予时后台任务会跳过，建议使用复制。';
+
+  @override
+  String get mediaManagePermissionTitle => '自动删除原图需要媒体管理权限';
+
+  @override
+  String get mediaManagePermissionDescription =>
+      'Android 12+ 需要授予“媒体管理”特殊权限，移动时才能不弹系统确认直接删除原图。未授予时移动会被阻止、后台任务会跳过；请使用复制。';
+
+  @override
+  String get grantMediaManagePermission => '去授予权限';
+
+  @override
+  String get mediaManageUnavailable => '无法打开媒体管理设置，请到系统设置中手动授予。';
+
+  @override
+  String get mediaManageUnsupported =>
+      '当前系统不支持后台静默删除原图；移动会请求系统确认，后台任务请使用复制。';
 
   @override
   String get localDirectoryTransferOnly => '本地目录模式支持移动或复制照片';

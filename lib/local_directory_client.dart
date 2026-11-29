@@ -60,6 +60,33 @@ class LocalDirectoryClient {
     });
   }
 
+  /// 当前 Android 是否支持“媒体管理”特殊权限（Android 12+）。
+  static Future<bool> supportsMediaManagement() async {
+    try {
+      return await _channel.invokeMethod<bool>('supportsManageMedia') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 是否已经授予“媒体管理”权限。授予后删除本机照片不再弹系统确认。
+  static Future<bool> canManageMedia() async {
+    try {
+      return await _channel.invokeMethod<bool>('canManageMedia') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 打开系统的“媒体管理应用”授权页面。
+  static Future<bool> requestManageMedia() async {
+    try {
+      return await _channel.invokeMethod<bool>('requestManageMedia') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<LocalDirectoryInfo?> pickDirectory() async {
     try {
       final result = await _channel.invokeMapMethod<String, dynamic>(

@@ -40,7 +40,7 @@ class LocalDirectoryStore {
   }
 
   static LocalTransferMode modeFromValue(String? value) {
-    return value == 'copy' ? LocalTransferMode.copy : LocalTransferMode.move;
+    return value == 'move' ? LocalTransferMode.move : LocalTransferMode.copy;
   }
 
   static Future<LocalTransferMode> loadTransferMode() async {
