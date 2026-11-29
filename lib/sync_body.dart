@@ -14,6 +14,10 @@ import 'package:img_syncer/background_sync_route.dart';
 import 'package:img_syncer/design_tokens.dart';
 import 'package:img_syncer/widgets/thumbnail_skeleton.dart';
 import 'package:img_syncer/sync/background_runner.dart';
+import 'package:img_syncer/local_directory_client.dart';
+import 'package:img_syncer/local_directory_store.dart';
+import 'package:img_syncer/sync/local_transfer_runner.dart';
+import 'package:img_syncer/sync_timer.dart';
 
 export 'package:img_syncer/sync/background_runner.dart'
     show shouldSyncAsset;
@@ -30,7 +34,7 @@ class SyncBody extends StatefulWidget {
   SyncBodyState createState() => SyncBodyState();
 }
 
-class SyncBodyState extends State<SyncBody> {
+class SyncBodyState extends State<SyncBody> with WidgetsBindingObserver {
   final ScrollController _scrollController = ScrollController();
   final _scrollSubject = PublishSubject<double>();
 
@@ -39,10 +43,14 @@ class SyncBodyState extends State<SyncBody> {
   Map<String, String> uploadFailedMap = {};
   bool syncing = false;
   double scrollOffset = 0;
+  bool _supportsMediaManagement = false;
+  bool _canManageMedia = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshMediaPermission();
     _scrollSubject.stream
         .debounceTime(const Duration(milliseconds: 150))
         .listen((scrollPosition) {
@@ -66,9 +74,38 @@ class SyncBodyState extends State<SyncBody> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
     _scrollController.dispose();
     _scrollSubject.close();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshMediaPermission();
+    }
+  }
+
+  Future<void> _refreshMediaPermission() async {
+    if (!Platform.isAndroid) return;
+    final supported = await LocalDirectoryClient.supportsMediaManagement();
+    final granted = supported && await LocalDirectoryClient.canManageMedia();
+    if (!mounted) return;
+    setState(() {
+      _supportsMediaManagement = supported;
+      _canManageMedia = granted;
+    });
+  }
+
+  Future<void> _requestMediaManagement() async {
+    final opened = await LocalDirectoryClient.requestManageMedia();
+    if (!mounted) return;
+    if (!opened) {
+      SnackBarManager.showSnackBar(l10n.mediaManageUnavailable);
+      return;
+    }
+    await _refreshMediaPermission();
   }
 
   Widget settingRows() {
@@ -131,20 +168,108 @@ class SyncBodyState extends State<SyncBody> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(
-                          Icons.cloud_outlined,
+                        Icon(
+                          settingModel.isLocalDirectory
+                              ? Icons.folder_outlined
+                              : Icons.cloud_outlined,
                         ),
                         const SizedBox(width: 10),
-                        Text(l10n.cloudStorage),
+                        Text(settingModel.isLocalDirectory
+                            ? l10n.localDirectory
+                            : l10n.cloudStorage),
                       ],
                     ),
                   ),
                 ),
               ],
             ),
-            (Platform.isIOS ||
-                    Platform.isAndroid ||
-                    isDebug
+            if (settingModel.isLocalDirectory) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.paddingStandard,
+                    AppSpacing.xs,
+                    AppSpacing.paddingStandard,
+                    AppSpacing.xs),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FilledButton.tonalIcon(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (context) =>
+                                  const BackgroundSyncSettingRoute()),
+                        );
+                      },
+                      icon: const Icon(Icons.schedule_outlined),
+                      label: Text(l10n.localBackgroundTransfer),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        Text(
+                          l10n.transferMode,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const Spacer(),
+                        SegmentedButton<LocalTransferMode>(
+                          showSelectedIcon: false,
+                          segments: [
+                            ButtonSegment<LocalTransferMode>(
+                              value: LocalTransferMode.move,
+                              icon: const Icon(Icons.drive_file_move_outlined),
+                              label: Text(l10n.transferModeMove),
+                            ),
+                            ButtonSegment<LocalTransferMode>(
+                              value: LocalTransferMode.copy,
+                              icon: const Icon(Icons.copy_outlined),
+                              label: Text(l10n.transferModeCopy),
+                            ),
+                          ],
+                          selected: {settingModel.localTransferMode},
+                          onSelectionChanged: (selection) =>
+                              setLocalTransferMode(selection.first),
+                        ),
+                      ],
+                    ),
+                    if (Platform.isAndroid &&
+                        settingModel.localTransferMode ==
+                            LocalTransferMode.move &&
+                        !_canManageMedia)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _supportsMediaManagement
+                                  ? l10n.mediaManagePermissionDescription
+                                  : l10n.mediaManageUnsupported,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                            ),
+                            if (_supportsMediaManagement)
+                              TextButton.icon(
+                                onPressed: _requestMediaManagement,
+                                icon: const Icon(Icons.settings_outlined),
+                                label: Text(l10n.grantMediaManagePermission),
+                              ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            (!settingModel.isLocalDirectory &&
+                    (Platform.isIOS || Platform.isAndroid || isDebug)
                 ? Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -220,6 +345,16 @@ class SyncBodyState extends State<SyncBody> {
     );
   }
 
+  Future<void> setLocalTransferMode(LocalTransferMode mode) async {
+    settingModel.setLocalTransferMode(mode);
+    await LocalDirectoryStore.saveTransferMode(mode);
+    if (mode == LocalTransferMode.move) {
+      await _refreshMediaPermission();
+    }
+    await reloadAutoSyncTimer();
+    if (mounted) setState(() {});
+  }
+
   void syncPhotos() async {
     stateModel.needStopSync = false;
     if (syncing) {
@@ -229,47 +364,86 @@ class SyncBodyState extends State<SyncBody> {
       syncing = true;
     });
     uploadFailedMap.clear();
-    final Map<String, bool> uploadedIds = {};
-    for (final id in stateModel.syncedIDs) {
-      uploadedIds[id] = true;
-    }
-    final all = assetModel.localAssets;
     await keepScreenOn(true);
-    await runSyncOnce(
-      storage: storageClient,
-      assets: all,
-      uploadedIds: uploadedIds,
-      parallelCount: 1,
-      callbacks: SyncCallbacks(
-        onProgress: (completed, total, failed) {
-          if (mounted) {
-            stateModel.setSyncProgress(total, completed, failed);
-          }
-        },
-        onAssetFailed: (assetId, error) {
-          if (mounted) {
-            uploadFailedMap[assetId] = error;
-          }
-        },
-      ),
-      shouldStop: () => stateModel.needStopSync,
-    );
-    await keepScreenOn(false);
-    if (mounted) {
-      setState(() {
-        syncing = false;
-      });
+    final all = assetModel.localAssets;
+    try {
+      if (settingModel.isLocalDirectory) {
+        final treeUri = settingModel.localTreeUri;
+        if (treeUri == null || treeUri.isEmpty) {
+          SnackBarManager.showSnackBar(l10n.localDirectoryNotConfigured);
+          return;
+        }
+        await runLocalTransferOnce(
+          treeUri: treeUri,
+          assets: all,
+          doneIds: stateModel.localMovedIDs.toSet(),
+          mode: settingModel.localTransferMode,
+          callbacks: LocalTransferCallbacks(
+            onProgress: (completed, total, failed) {
+              if (mounted) {
+                stateModel.setSyncProgress(total, completed, failed);
+              }
+            },
+            onAssetFailed: (assetId, error) {
+              if (mounted) {
+                uploadFailedMap[assetId] = error;
+              }
+            },
+          ),
+          shouldStop: () => stateModel.needStopSync,
+        );
+      } else {
+        final Map<String, bool> uploadedIds = {};
+        for (final id in stateModel.syncedIDs) {
+          uploadedIds[id] = true;
+        }
+        await runSyncOnce(
+          storage: storageClient,
+          assets: all,
+          uploadedIds: uploadedIds,
+          parallelCount: 1,
+          callbacks: SyncCallbacks(
+            onProgress: (completed, total, failed) {
+              if (mounted) {
+                stateModel.setSyncProgress(total, completed, failed);
+              }
+            },
+            onAssetFailed: (assetId, error) {
+              if (mounted) {
+                uploadFailedMap[assetId] = error;
+              }
+            },
+          ),
+          shouldStop: () => stateModel.needStopSync,
+        );
+      }
+    } catch (e) {
+      SnackBarManager.showSnackBar(
+          '${settingModel.isLocalDirectory ? (settingModel.localTransferMode == LocalTransferMode.copy ? l10n.copyFailed : l10n.moveFailed) : l10n.uploadFailed}: $e');
+    } finally {
+      await keepScreenOn(false);
+      if (mounted) {
+        setState(() {
+          syncing = false;
+        });
+      }
+      stateModel.setSyncProgress(0, 0, 0);
     }
-    stateModel.setSyncProgress(0, 0, 0);
   }
 
   void stopSync() {
     stateModel.needStopSync = true;
+    if (settingModel.isLocalDirectory) {
+      LocalDirectoryClient.cancelMove();
+    }
   }
 
   Widget columnBuilder(BuildContext context, StateModel model, Widget? child) {
     final Map<String, bool> uploadedIds = {};
-    for (final id in stateModel.syncedIDs) {
+    final visualIds = settingModel.isLocalDirectory
+        ? stateModel.localMovedIDs
+        : stateModel.syncedIDs;
+    for (final id in visualIds) {
       uploadedIds[id] = true;
     }
     final all = assetModel.localAssets;
@@ -331,20 +505,30 @@ class SyncBodyState extends State<SyncBody> {
                       child: LinearProgressIndicator(value: percent),
                     );
                   }
-                  if (!stateModel.syncedIDs.contains(asset.local!.id)) {
+                  final localMode = settingModel.isLocalDirectory;
+                  final done = localMode
+                      ? stateModel.isLocalMoved(asset.local!.id)
+                      : stateModel.syncedIDs.contains(asset.local!.id);
+                  if (!done) {
                     if (uploadFailedMap.containsKey(asset.local!.id)) {
+                      final localFailure =
+                          settingModel.localTransferMode ==
+                                  LocalTransferMode.copy
+                              ? l10n.copyFailed
+                              : l10n.moveFailed;
                       return Text(
-                        "${l10n.uploadFailed}: ${uploadFailedMap[asset.local!.id]}",
+                        "${localMode ? localFailure : l10n.uploadFailed}: ${uploadFailedMap[asset.local!.id]}",
                         style: TextStyle(
                             color: Theme.of(context).colorScheme.error),
                       );
                     }
-                    return Text(l10n.notUploaded,
+                    return Text(
+                        localMode ? l10n.notWritten : l10n.notUploaded,
                         style: TextStyle(
                             color: Theme.of(context).colorScheme.secondary));
                   }
                   return Text(
-                    l10n.uploaded,
+                    localMode ? l10n.written : l10n.uploaded,
                     style: TextStyle(
                         color: Theme.of(context).colorScheme.primary),
                   );
@@ -360,7 +544,11 @@ class SyncBodyState extends State<SyncBody> {
         title: Align(
           alignment: Alignment.centerLeft,
           child: Text(
-            l10n.cloudSync,
+            settingModel.isLocalDirectory
+                ? (settingModel.localTransferMode == LocalTransferMode.copy
+                    ? l10n.localCopyTitle
+                    : l10n.movePhotos)
+                : l10n.cloudSync,
             style: Theme.of(context).textTheme.headlineMedium,
           ),
         ),
@@ -372,7 +560,7 @@ class SyncBodyState extends State<SyncBody> {
             child: Text(
               syncing
                   ? "${stateModel.syncCompleted}/${stateModel.syncTotal} (${(stateModel.syncPercent * 100).toInt()}%)"
-                  : "${listChildren.length} ${l10n.notSync}",
+                  : "${listChildren.length} ${settingModel.isLocalDirectory ? (settingModel.localTransferMode == LocalTransferMode.copy ? l10n.toCopy : l10n.toMove) : l10n.notSync}",
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.end,
@@ -386,20 +574,21 @@ class SyncBodyState extends State<SyncBody> {
       floatingActionButton: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          FloatingActionButton(
-            heroTag: "refresh",
-            tooltip: l10n.refreshUnsynchronizedPhotos,
-            elevation: 2,
-            onPressed: () => syncing ||
-                    model.refreshingUnsynchronized ||
-                    model.isDownloading() ||
-                    model.isUploading()
-                ? null
-                : refreshUnsynchronized(),
-            child: model.refreshingUnsynchronized
-                ? CircularProgress()
-                : const Icon(Icons.refresh),
-          ),
+          if (!settingModel.isLocalDirectory)
+            FloatingActionButton(
+              heroTag: "refresh",
+              tooltip: l10n.refreshUnsynchronizedPhotos,
+              elevation: 2,
+              onPressed: () => syncing ||
+                      model.refreshingUnsynchronized ||
+                      model.isDownloading() ||
+                      model.isUploading()
+                  ? null
+                  : refreshUnsynchronized(),
+              child: model.refreshingUnsynchronized
+                  ? CircularProgress()
+                  : const Icon(Icons.refresh),
+            ),
           Container(
             padding: const EdgeInsets.only(left: AppSpacing.md),
             child: FloatingActionButton.extended(
@@ -423,8 +612,20 @@ class SyncBodyState extends State<SyncBody> {
                     syncPhotos();
                   }
                 },
-                icon: syncing ? CircularProgress() : const Icon(Icons.sync),
-                label: Text(syncing ? l10n.stop : l10n.sync)),
+                icon: syncing
+                    ? CircularProgress()
+                    : Icon(settingModel.isLocalDirectory
+                        ? (settingModel.localTransferMode == LocalTransferMode.copy
+                            ? Icons.copy_outlined
+                            : Icons.drive_file_move_outlined)
+                        : Icons.sync),
+                label: Text(syncing
+                    ? l10n.stop
+                    : (settingModel.isLocalDirectory
+                        ? (settingModel.localTransferMode == LocalTransferMode.copy
+                            ? l10n.copy
+                            : l10n.move)
+                        : l10n.sync))),
           ),
         ],
       ),
@@ -437,7 +638,11 @@ class SyncBodyState extends State<SyncBody> {
               Container(
                 padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.sm, 0),
                 child: Text(
-                  l10n.unsynchronizedPhotos,
+                  settingModel.isLocalDirectory
+                      ? (settingModel.localTransferMode == LocalTransferMode.copy
+                          ? l10n.localCopyTitle
+                          : l10n.localMoveTitle)
+                      : l10n.unsynchronizedPhotos,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -457,7 +662,10 @@ class SyncBodyState extends State<SyncBody> {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
               child: Center(
                 heightFactor: 10,
-                child: Text(l10n.setRemoteStroage,
+                child: Text(
+                    settingModel.isLocalDirectory
+                        ? l10n.localDirectoryNotConfigured
+                        : l10n.setRemoteStroage,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ),
@@ -503,6 +711,9 @@ class SyncBodyState extends State<SyncBody> {
   }
 
   Future<void> refreshUnsynchronized() async {
+    if (settingModel.isLocalDirectory) {
+      return;
+    }
     if (!settingModel.isRemoteStorageSetted) {
       stateModel.setSyncedPhotos([]);
       return;

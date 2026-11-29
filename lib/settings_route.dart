@@ -7,6 +7,7 @@ import 'package:img_syncer/choose_album_route.dart';
 import 'package:img_syncer/design_tokens.dart';
 import 'package:img_syncer/setting_storage_route.dart';
 import 'package:img_syncer/global.dart';
+import 'package:img_syncer/state_model.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 /// 简化版设置页：选择相册、云存储、后台同步、清除缓存、关于。
@@ -52,7 +53,9 @@ class SettingsRouteState extends State<SettingsRoute> {
           if (Platform.isAndroid)
             tile(
               Icons.cloud_sync_outlined,
-              l10n.backgroundSync,
+              settingModel.isLocalDirectory
+                  ? l10n.localBackgroundTransfer
+                  : l10n.backgroundSync,
               null,
               onTap: () => Navigator.push(
                 context,

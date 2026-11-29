@@ -5,18 +5,37 @@ on:
     branches: [ "master" ]
   pull_request:
     branches: [ "master" ]
+  workflow_dispatch:
 
 jobs:
   go-test:
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-go@v3
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
-          go-version: '1.18'
+          go-version: '1.25.x'
+          cache: true
 
       - name: Build go binary
         run: make server
 
-      - name: Run tests
-        run: make test
+      # NFS 集成容器依赖宿主内核 nfs 模块，GitHub 托管 runner 不提供；
+      # 这里运行不依赖 NFS 的 Go 单元/集成测试，NFS 全量测试仍保留在 make test。
+      - name: Start SMB/WebDAV test services
+        run: docker compose -f test/docker-compose.yml up -d --build --wait smb webdav server
+
+      - name: Run Go tests
+        run: |
+          go test -v ./server/imgmanager ./server/run ./server -p 1 -failfast
+          go test -v ./server/drive/smb ./server/drive/webdav -p 1 -failfast
+          go test -v ./server/api -run 'Test(ImageTestSuite|DriveTestSuite|DriveWebdavTestSuite|HTTP|SanitizePath)' -p 1 -failfast
+
+      - name: Show container logs
+        if: failure()
+        run: docker compose -f test/docker-compose.yml logs
+
+      - name: Stop test containers
+        if: always()
+        run: docker compose -f test/docker-compose.yml down -v

@@ -15,6 +15,8 @@ import 'event_bus.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:img_syncer/video_route.dart';
 import 'package:img_syncer/global.dart';
+import 'package:img_syncer/local_directory_store.dart';
+import 'package:img_syncer/sync/local_transfer_runner.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:gal/gal.dart';
 import 'package:video_player/video_player.dart';
@@ -392,6 +394,37 @@ class GalleryViewerRouteState extends State<GalleryViewerRoute>
       SnackBarManager.showSnackBar("Asset local is null, unable to upload");
       return;
     }
+    if (settingModel.isLocalDirectory) {
+      final treeUri = settingModel.localTreeUri;
+      if (treeUri == null || treeUri.isEmpty) {
+        SnackBarManager.showSnackBar(l10n.localDirectoryNotConfigured);
+        return;
+      }
+      try {
+        final result = await runLocalTransferOnce(
+          treeUri: treeUri,
+          assets: [asset],
+          doneIds: stateModel.localMovedIDs.toSet(),
+          mode: settingModel.localTransferMode,
+          shouldStop: () => false,
+        );
+        final isCopy = result.mode == LocalTransferMode.copy;
+        if (result.failed > 0) {
+          SnackBarManager.showSnackBar(isCopy ? l10n.copyFailed : l10n.moveFailed);
+        } else {
+          SnackBarManager.showSnackBar(isCopy ? l10n.copySuccess : l10n.moveSuccess);
+        }
+        if (mounted) {
+          Navigator.of(context).pop();
+        }
+      } catch (e) {
+        final failedLabel = settingModel.localTransferMode == LocalTransferMode.copy
+            ? l10n.copyFailed
+            : l10n.moveFailed;
+        SnackBarManager.showSnackBar('$failedLabel: $e');
+      }
+      return;
+    }
     await keepScreenOn(true);
     try {
       await storage.uploadAssetEntity(entity);
@@ -494,16 +527,28 @@ class GalleryViewerRouteState extends State<GalleryViewerRoute>
                 if (all[currentIndex].isLocal())
                   Consumer<StateModel>(builder: (context, stateModel, child) {
                     final asset = all[currentIndex];
-                    final isSynced = asset.local != null &&
-                        stateModel.syncedIDs.isNotEmpty &&
-                        stateModel.syncedIDs.contains(asset.local!.id);
+                    final isSynced = settingModel.isLocalDirectory
+                        ? asset.local != null &&
+                            stateModel.isLocalMoved(asset.local!.id)
+                        : asset.local != null &&
+                            stateModel.syncedIDs.isNotEmpty &&
+                            stateModel.syncedIDs.contains(asset.local!.id);
                     final isBusy =
                         stateModel.isDownloading() || stateModel.isUploading();
                     return IconButton(
                       icon: isSynced
-                          ? const Icon(Icons.cloud_done_outlined,
-                              color: Color.fromARGB(255, 90, 252, 101))
-                          : const Icon(Icons.cloud_upload_outlined),
+                          ? Icon(
+                              settingModel.isLocalDirectory
+                                  ? Icons.check_circle_outline
+                                  : Icons.cloud_done_outlined,
+                              color: const Color.fromARGB(255, 90, 252, 101))
+                          : Icon(
+                              settingModel.isLocalDirectory
+                                  ? (settingModel.localTransferMode ==
+                                          LocalTransferMode.copy
+                                      ? Icons.copy_outlined
+                                      : Icons.drive_file_move_outlined)
+                                  : Icons.cloud_upload_outlined),
                       // 已上传或传输中时禁用按钮
                       onPressed:
                           isSynced || isBusy ? null : () => upload(asset),

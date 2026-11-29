@@ -17,17 +17,19 @@ import 'package:mime/mime.dart';
 import 'package:img_syncer/proto/img_syncer.pbgrpc.dart';
 import 'package:img_syncer/global.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:img_syncer/local_directory_store.dart';
 
 SettingModel settingModel = SettingModel();
 AssetModel assetModel = AssetModel();
 StateModel stateModel = StateModel();
 
-enum Drive { smb, webDav, nfs }
+enum Drive { smb, webDav, nfs, local }
 
 Map<Drive, String> driveName = {
   Drive.smb: 'SMB',
   Drive.webDav: 'WebDAV',
   Drive.nfs: 'NFS',
+  Drive.local: 'Local',
 };
 
 enum EncryptionType { none, aesCfb, aesGcm }
@@ -36,6 +38,10 @@ class SettingModel extends ChangeNotifier {
   String localFolder = "";
   String? localFolderAbsPath;
   bool isRemoteStorageSetted = false;
+  bool isLocalDirectory = false;
+  String? localTreeUri;
+  String? localTreeName;
+  LocalTransferMode localTransferMode = LocalTransferMode.copy;
 
   bool enableEncrypt = false;
   EncryptionType encryptionType = EncryptionType.none;
@@ -61,6 +67,24 @@ class SettingModel extends ChangeNotifier {
   void setRemoteStorageSetted(bool setted) {
     if (isRemoteStorageSetted == setted) return;
     isRemoteStorageSetted = setted;
+    notifyListeners();
+  }
+
+  void setLocalDirectory(bool local) {
+    if (isLocalDirectory == local) return;
+    isLocalDirectory = local;
+    notifyListeners();
+  }
+
+  void setLocalTree({String? uri, String? name}) {
+    localTreeUri = uri;
+    localTreeName = name;
+    notifyListeners();
+  }
+
+  void setLocalTransferMode(LocalTransferMode mode) {
+    if (localTransferMode == mode) return;
+    localTransferMode = mode;
     notifyListeners();
   }
 
@@ -92,6 +116,8 @@ class StateModel extends ChangeNotifier {
   bool _isSelectionMode = false;
   bool refreshingUnsynchronized = false;
   List<String> syncedIDs = [];
+  List<String> localMovedIDs = [];
+  String? localMovedTreeUri;
   DateTime? lastRefreshUnsyncTime;
 
   Map<String, transmitState> uploadProgress = {};
@@ -141,6 +167,33 @@ class StateModel extends ChangeNotifier {
       saveSyncedIDs();
     }
     notifyListeners();
+  }
+
+  void clearUploadProgress(String id) {
+    uploadProgress.remove(id);
+    notifyListeners();
+  }
+
+  Future<void> loadLocalMovedIDs(String? treeUri) async {
+    localMovedTreeUri = treeUri;
+    localMovedIDs = await LocalDirectoryStore.loadMovedIds(treeUri);
+    notifyListeners();
+  }
+
+  bool isLocalMoved(String id) {
+    return localMovedIDs.contains(id);
+  }
+
+  Future<void> markLocalMoved(String treeUri, String id) async {
+    if (localMovedTreeUri != treeUri) {
+      localMovedTreeUri = treeUri;
+      localMovedIDs = await LocalDirectoryStore.loadMovedIds(treeUri);
+    }
+    if (!localMovedIDs.contains(id)) {
+      localMovedIDs.add(id);
+      notifyListeners();
+    }
+    await LocalDirectoryStore.markMoved(treeUri, id);
   }
 
   void updateDownloadProgress(String id, int transmitted, int total) {
@@ -316,6 +369,9 @@ class AssetModel extends ChangeNotifier {
   }
 
   Future<void> refreshRemote(bool refreshSync) async {
+    if (settingModel.isLocalDirectory) {
+      return;
+    }
     logger.addLog("refresh remote");
     if (remoteGetting != null) {
       if (remoteGettingNeedBreak == true) {
@@ -438,6 +494,9 @@ class AssetModel extends ChangeNotifier {
   }
 
   Future<bool> getRemotePhotos() async {
+    if (settingModel.isLocalDirectory) {
+      return false;
+    }
     await checkServer();
     if (remoteGetting != null) {
       await remoteGetting!.future;
@@ -540,6 +599,9 @@ Future<void> scanFile(String filePath) async {
 }
 
 Future<void> refreshUnsynchronizedPhotos() async {
+  if (settingModel.isLocalDirectory) {
+    return;
+  }
   if (assetModel.localGetting != null) {
     await assetModel.localGetting!.future;
   }

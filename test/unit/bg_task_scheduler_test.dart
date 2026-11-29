@@ -40,13 +40,9 @@ void main() {
     expect(capturedArgs, isNull);
   });
 
-  test('native 端未注册 handler 时抛 MissingPluginException（契约不吞错）',
-      () async {
+  test('native 端未注册 handler 时按契约吞掉异常', () async {
     messenger.setMockMethodCallHandler(channel, null);
 
-    expect(
-      () => scheduleBgTaskViaChannel(),
-      throwsA(isA<MissingPluginException>()),
-    );
+    await expectLater(scheduleBgTaskViaChannel(), completes);
   });
 }

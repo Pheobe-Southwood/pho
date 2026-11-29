@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:img_syncer/event_bus.dart';
+import 'package:img_syncer/sync_timer.dart';
 import 'package:img_syncer/proto/img_syncer.pbgrpc.dart';
 import 'package:img_syncer/state_model.dart';
 import 'package:img_syncer/storage/storage.dart';
@@ -173,9 +174,12 @@ class WebDavFormState extends State<WebDavForm> {
                   value.setString('webdav_root_path', rootPath);
                   value.setString('drive', driveName[Drive.webDav]!);
                 });
+                settingModel.setLocalDirectory(false);
+                settingModel.setLocalTree();
                 settingModel.setRemoteStorageSetted(true);
                 assetModel.remoteLastError = null;
                 eventBus.fire(RemoteRefreshEvent(refreshUnSync: true));
+                reloadAutoSyncTimer();
                 Navigator.pop(context);
               }
             : null,

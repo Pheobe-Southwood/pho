@@ -266,6 +266,112 @@ abstract class AppLocalizations {
   /// **'Storage setting'**
   String get storageSetting;
 
+  String get localDirectory;
+
+  String get selectDirectory;
+
+  String get changeDirectory;
+
+  String get testDirectory;
+
+  String get directory;
+
+  String get noDirectorySelected;
+
+  String get directoryMoveDescription;
+
+  String get directoryWriteWarning;
+
+  String get move;
+
+  String get movePhotos;
+
+  String get localMoveTitle;
+
+  String get toMove;
+
+  String get written;
+
+  String get notWritten;
+
+  String get moveFailed;
+
+  String get moveToLocalDirectory;
+
+  String get localDirectoryOnlyMove;
+
+  String get localDirectoryNotConfigured;
+
+  String get moveSuccess;
+
+  String get deletionSkipped;
+
+  String get copy;
+
+  String get copyPhotos;
+
+  String get localCopyTitle;
+
+  String get toCopy;
+
+  String get copied;
+
+  String get copyFailed;
+
+  String get copySuccess;
+
+  String get copyToLocalDirectory;
+
+  String get transferMode;
+
+  String get transferModeMove;
+
+  String get transferModeCopy;
+
+  String get localTransferDescription;
+
+  String get localBackgroundTransfer;
+
+  String get enableLocalBackgroundTransfer;
+
+  String get localBackgroundDescription;
+
+  String get localBackgroundBatchSize;
+
+  String get localBackgroundMoveWarning;
+
+  /// No description provided for @mediaManagePermissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Media management access required'**
+  String get mediaManagePermissionTitle;
+
+  /// No description provided for @mediaManagePermissionDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Android 12+ only deletes originals silently after you grant the special Media management access. Without it, Move keeps originals; use Copy for a safe background transfer.'**
+  String get mediaManagePermissionDescription;
+
+  /// No description provided for @grantMediaManagePermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant access'**
+  String get grantMediaManagePermission;
+
+  /// No description provided for @mediaManageUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to open Media management settings. Grant it manually in system settings.'**
+  String get mediaManageUnavailable;
+
+  /// No description provided for @mediaManageUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This Android version cannot delete originals silently in the background. Move will ask for system confirmation; use Copy for background transfers.'**
+  String get mediaManageUnsupported;
+
+  String get localDirectoryTransferOnly;
+
   /// No description provided for @remoteStorageType.
   ///
   /// In en, this message translates to:

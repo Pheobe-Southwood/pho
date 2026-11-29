@@ -24,7 +24,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localFolder => 'Local folder';
 
   @override
-  String get cloudStorage => 'Cloud storage';
+  String get cloudStorage => 'Storage';
 
   @override
   String get backgroundSync => 'Auto Sync';
@@ -93,7 +93,143 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageSetting => 'Storage setting';
 
   @override
-  String get remoteStorageType => 'Remote storage type';
+  String get localDirectory => 'Local folder';
+
+  @override
+  String get selectDirectory => 'Select folder';
+
+  @override
+  String get changeDirectory => 'Change folder';
+
+  @override
+  String get testDirectory => 'Test folder';
+
+  @override
+  String get directory => 'Folder';
+
+  @override
+  String get noDirectorySelected => 'No folder selected';
+
+  @override
+  String get directoryMoveDescription => 'Photos will be moved or copied into this folder by date';
+
+  @override
+  String get directoryWriteWarning => 'This folder may be provided by another app. A completed write does not mean it is saved remotely; confirm before deleting originals.';
+
+  @override
+  String get move => 'Move';
+
+  @override
+  String get movePhotos => 'Move photos';
+
+  @override
+  String get localMoveTitle => 'Photos to move';
+
+  @override
+  String get toMove => 'photos to move';
+
+  @override
+  String get written => 'Written';
+
+  @override
+  String get notWritten => 'Not written';
+
+  @override
+  String get moveFailed => 'Move failed';
+
+  @override
+  String get moveToLocalDirectory => 'Move to local folder';
+
+  @override
+  String get localDirectoryOnlyMove => 'Local folder mode only moves photos';
+
+  @override
+  String get localDirectoryNotConfigured => 'Please set a local folder first';
+
+  @override
+  String get moveSuccess => 'Moved to local folder';
+
+  @override
+  String get deletionSkipped => 'Written to the local folder, but originals were not deleted';
+
+  @override
+  String get copy => 'Copy';
+
+  @override
+  String get copyPhotos => 'Copy photos';
+
+  @override
+  String get localCopyTitle => 'Photos to copy';
+
+  @override
+  String get toCopy => 'photos to copy';
+
+  @override
+  String get copied => 'Copied';
+
+  @override
+  String get copyFailed => 'Copy failed';
+
+  @override
+  String get copySuccess => 'Copied to local folder';
+
+  @override
+  String get copyToLocalDirectory => 'Copy to local folder';
+
+  @override
+  String get transferMode => 'Action';
+
+  @override
+  String get transferModeMove => 'Move';
+
+  @override
+  String get transferModeCopy => 'Copy';
+
+  @override
+  String get localTransferDescription =>
+      'Move photos here, or copy them while keeping originals';
+
+  @override
+  String get localBackgroundTransfer => 'Background transfer';
+
+  @override
+  String get enableLocalBackgroundTransfer => 'Enable background transfer';
+
+  @override
+  String get localBackgroundDescription =>
+      'Runs automatically at the selected interval while the app is in the background. Each run processes at most the selected number of photos.';
+
+  @override
+  String get localBackgroundBatchSize => 'Max per run';
+
+  @override
+  String get localBackgroundMoveWarning =>
+      'Background move requires Media management access; without it the scheduled task is skipped. Use Copy for safe background transfers.';
+
+  @override
+  String get mediaManagePermissionTitle => 'Media management access required';
+
+  @override
+  String get mediaManagePermissionDescription =>
+      'Android 12+ needs the special Media management access to delete originals silently. Without it, Move is blocked and background move is skipped; use Copy instead.';
+
+  @override
+  String get grantMediaManagePermission => 'Grant access';
+
+  @override
+  String get mediaManageUnavailable =>
+      'Unable to open Media management settings. Grant it manually in system settings.';
+
+  @override
+  String get mediaManageUnsupported =>
+      'This Android version cannot delete originals silently in the background. Move will ask for system confirmation; use Copy for background transfers.';
+
+  @override
+  String get localDirectoryTransferOnly =>
+      'Local folder mode supports moving or copying photos';
+
+  @override
+  String get remoteStorageType => 'Storage type';
 
   @override
   String get samvbaServerAddress => 'Samba server address';
@@ -166,7 +302,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storageNotSetted =>
-      'Remote storage is not setted,please set it first';
+      'Storage is not configured, please set it first';
 
   @override
   String get successfullyUpload => 'Successfully upload';
@@ -188,7 +324,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Comparing your local and cloud photos, the process may take longer if it\'s the first time running or if there are a large number of photos. Please be patient and wait.......';
 
   @override
-  String get setRemoteStroage => 'Please set cloud storage first';
+  String get setRemoteStroage => 'Please set storage first';
 
   @override
   String get needPermision => 'Need permission to access photos';

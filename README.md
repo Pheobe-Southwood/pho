@@ -30,6 +30,9 @@ Pho - 一个用于查看和上传照片的无服务端应用
 * 本地照片查看
 * 云端照片查看
 * 增量同步照片到云端
+* Android 本地目录：把照片移动或复制到用户选择的系统文件夹
+* 本地目录支持后台定时搬运，可设置间隔与每次处理数量（后台任务依赖应用进程存活）
+* 本地目录默认复制；移动需要 Android 12+ 的“媒体管理”特殊权限才能静默删除原图，未授权时移动会被阻止，后台任务会跳过
 * 后台定期同步
 * 无数据库,无服务端
 * 以时间组织云端存储的目录结构
@@ -38,6 +41,7 @@ Pho - 一个用于查看和上传照片的无服务端应用
 - [x] Samba
 - [x] Webdav
 - [x] NFS
+- [x] Android 本地目录（系统文件夹选择，移动/复制）
 - [ ] 阿里网盘
 - [ ] oneDrive
 - [ ] google drive
@@ -53,7 +57,7 @@ Pho - 一个用于查看和上传照片的无服务端应用
 - 主题色自定义
 - 百度网盘支持
 
-开源版仅支持 Samba / WebDAV / NFS 三种网络储存.
+开源版支持 Samba / WebDAV / NFS,以及 Android 本地目录(移动或复制照片,不上传云端).
 
 Pro 版在 App Store 和 Google Play 提供： [App Store](https://apps.apple.com/cn/app/id6451428709) / [Google Play](https://play.google.com/store/apps/details?id=com.fregie.pho)
 
@@ -75,7 +79,7 @@ Pro 版在 App Store 和 Google Play 提供： [App Store](https://apps.apple.co
 
 ### 构建
 #### 环境要求
-- Flutter: 3.41.4 (stable), Dart: 3.11.1
+- Flutter: 3.47.6 (stable), Dart: 3.13.5
 - Go: 1.25 (toolchain go1.25.4)
 - JDK: 17
 - Android SDK: compileSdk 36

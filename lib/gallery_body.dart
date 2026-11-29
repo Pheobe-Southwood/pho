@@ -22,6 +22,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:gal/gal.dart';
 import 'package:img_syncer/choose_album_route.dart';
 import 'package:img_syncer/setting_storage_route.dart';
+import 'package:img_syncer/local_directory_store.dart';
+import 'package:img_syncer/sync/local_transfer_runner.dart';
 import 'package:img_syncer/widgets/thumbnail_skeleton.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -64,6 +66,7 @@ class GalleryBodyState extends State<GalleryBody>
   bool dragging = false;
 
   final Map<int, bool> _selectedIndices = {};
+  late bool _lastLocalMode = settingModel.isLocalDirectory;
 
   final GlobalKey<RefreshIndicatorState> _refreshIndicatorKey =
       GlobalKey<RefreshIndicatorState>();
@@ -128,6 +131,12 @@ class GalleryBodyState extends State<GalleryBody>
   }
 
   void _onSettingChanged() {
+    if (_lastLocalMode != settingModel.isLocalDirectory) {
+      _lastLocalMode = settingModel.isLocalDirectory;
+      if (mounted) {
+        setState(() {});
+      }
+    }
     if (settingModel.galleryColumCount != columCount) {
       _scrollController.animateTo(
         0,
@@ -169,6 +178,9 @@ class GalleryBodyState extends State<GalleryBody>
 
   bool _isRefreshing = false;
   Future<void> refresh() async {
+    if (!widget.useLocal && settingModel.isLocalDirectory) {
+      return;
+    }
     if (stateModel.isDownloading() || stateModel.isUploading()) {
       return;
     }
@@ -396,6 +408,10 @@ class GalleryBodyState extends State<GalleryBody>
         assets.add(all[key]);
       }
     });
+    if (settingModel.isLocalDirectory) {
+      await _transferSelectedLocal(assets);
+      return;
+    }
     for (var asset in assets) {
       final entity = asset.local!;
       try {
@@ -410,6 +426,45 @@ class GalleryBodyState extends State<GalleryBody>
     eventBus.fire(RemoteRefreshEvent(refreshUnSync: false));
 
     clearSelection();
+  }
+
+  Future<void> _transferSelectedLocal(List<Asset> assets) async {
+    final treeUri = settingModel.localTreeUri;
+    if (treeUri == null || treeUri.isEmpty) {
+      await keepScreenOn(false);
+      SnackBarManager.showSnackBar(l10n.localDirectoryNotConfigured);
+      return;
+    }
+    try {
+      final result = await runLocalTransferOnce(
+        treeUri: treeUri,
+        assets: assets,
+        doneIds: stateModel.localMovedIDs.toSet(),
+        mode: settingModel.localTransferMode,
+        shouldStop: () => false,
+      );
+      final isCopy = result.mode == LocalTransferMode.copy;
+      final failedLabel = isCopy ? l10n.copyFailed : l10n.moveFailed;
+      final successLabel = isCopy ? l10n.copySuccess : l10n.moveSuccess;
+      if (result.failed > 0) {
+        SnackBarManager.showSnackBar(
+            "$failedLabel: ${result.failed}/${result.total}");
+      } else {
+        SnackBarManager.showSnackBar(
+            "$successLabel ${result.succeeded} ${l10n.photos}");
+      }
+      if (result.deletionSkipped) {
+        SnackBarManager.showSnackBar(l10n.deletionSkipped);
+      }
+    } catch (e) {
+      final failedLabel = settingModel.localTransferMode == LocalTransferMode.copy
+          ? l10n.copyFailed
+          : l10n.moveFailed;
+      SnackBarManager.showSnackBar('$failedLabel: $e');
+    } finally {
+      await keepScreenOn(false);
+      clearSelection();
+    }
   }
 
   void _showBottomSheet(BuildContext context) {
@@ -442,8 +497,18 @@ class GalleryBodyState extends State<GalleryBody>
                                 l10n.delete, () => _showDeleteDialog(context)),
                             if (widget.useLocal)
                               _bottomSheetIconButtun(
-                                  Icons.cloud_upload_outlined,
-                                  l10n.upload,
+                                  settingModel.isLocalDirectory
+                                      ? (settingModel.localTransferMode ==
+                                              LocalTransferMode.copy
+                                          ? Icons.copy_outlined
+                                          : Icons.drive_file_move_outlined)
+                                      : Icons.cloud_upload_outlined,
+                                  settingModel.isLocalDirectory
+                                      ? (settingModel.localTransferMode ==
+                                              LocalTransferMode.copy
+                                          ? l10n.copy
+                                          : l10n.move)
+                                      : l10n.upload,
                                   uploadSelected,
                                   isEnable: !model.isDownloading() &&
                                       !model.isUploading()),
@@ -1144,6 +1209,24 @@ class GalleryBodyState extends State<GalleryBody>
                         !settingModel.isRemoteStorageSetted) {
                       return const SizedBox(width: 0, height: 0);
                     }
+                    if (settingModel.isLocalDirectory) {
+                      final written =
+                          stateModel.isLocalMoved(all[i].local!.id);
+                      return Positioned(
+                        bottom: 2,
+                        right: 4,
+                        child: Icon(
+                          written
+                              ? Icons.check_circle_outline
+                              : (settingModel.localTransferMode ==
+                                      LocalTransferMode.copy
+                                  ? Icons.copy_outlined
+                                  : Icons.folder_outlined),
+                          color: AppColors.mediaOverlay,
+                          size: 16,
+                        ),
+                      );
+                    }
                     if (stateModel.lastRefreshUnsyncTime == null) {
                       return Positioned(
                           bottom: 2,
@@ -1164,7 +1247,7 @@ class GalleryBodyState extends State<GalleryBody>
                       right: 4,
                       child: Icon(
                         icon,
-                        color: Colors.white,
+                        color: AppColors.mediaOverlay,
                         size: 16,
                       ),
                     );
@@ -1197,7 +1280,7 @@ class GalleryBodyState extends State<GalleryBody>
                         child: Text(
                           "${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}",
                           style: textTheme.labelMedium
-                              ?.copyWith(color: Colors.white),
+                              ?.copyWith(color: AppColors.mediaOverlay),
                         ),
                       );
                     }),
@@ -1206,7 +1289,7 @@ class GalleryBodyState extends State<GalleryBody>
                   right: 4,
                   child: Icon(
                     Icons.play_circle_fill,
-                    color: Colors.white,
+                    color: AppColors.mediaOverlay,
                     size: 20,
                   ),
                 ),
@@ -1384,6 +1467,41 @@ class GalleryBodyState extends State<GalleryBody>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (!widget.useLocal && settingModel.isLocalDirectory) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.folder_outlined,
+                size: 64,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                l10n.localDirectoryTransferOnly,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const SettingStorageRoute(),
+                  ),
+                ),
+                child: Text(l10n.storageSetting),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return PopScope(
       // 多选模式下拦截系统返回：先退出多选，避免直接退出应用（issue #86）
       canPop: !stateModel.isSelectionMode,

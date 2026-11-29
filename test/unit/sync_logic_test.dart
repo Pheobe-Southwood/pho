@@ -102,9 +102,7 @@ void main() {
     settingModel = SettingModel();
     assetModel = AssetModel();
     stateModel = StateModel();
-    settingModel.paralleUploadCount = 3;
     settingModel.isRemoteStorageSetted = true;
-    settingModel.enableFilter = false;
     assetModel.titleCache = {};
     stateModel.needStopSync = false;
 
@@ -181,7 +179,6 @@ void main() {
       final mock = MockRemoteStorageClient();
       setStorageForTest(mock);
       // 串行上传：确保 b 完成并触发 needStopSync=true 后，c 才进入循环检查
-      settingModel.paralleUploadCount = 1;
       final assetA = _makeAsset('a');
       final assetB = _makeAsset('b');
       final assetC = _makeAsset('c');
